@@ -3,12 +3,14 @@ from contextlib import asynccontextmanager
 from collections.abc import Generator
 
 from fastapi import Depends, FastAPI
+from starlette.middleware.cors import CORSMiddleware
 
 from api.routes.shopify import router as shopify_router
 from api.routes.auth import router as auth_router
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from config import Settings
 from database import Base, SessionLocal, engine
 
 
@@ -19,6 +21,16 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+origins = Settings.CORS_ORIGINS
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(auth_router)
 app.include_router(shopify_router)
