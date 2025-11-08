@@ -1,0 +1,49 @@
+# Environment Configuration Example
+# Copy this file to .env and update with your actual values
+
+# Application Settings
+APP_NAME="InvoiceMatch AI"
+ENVIRONMENT=development
+# Options: development, testing, production
+DEBUG=True
+
+# Database Configuration
+# For SQLite (default):
+# DATABASE_URL=sqlite:///./data/hackathon.db
+
+# For PostgreSQL (production recommended):
+# DATABASE_URL=postgresql://user:password@localhost:5432/dbname
+
+# For MySQL:
+# DATABASE_URL=mysql+pymysql://user:password@localhost:3306/dbname
+
+# Database Connection Pool (for PostgreSQL/MySQL)
+DB_POOL_SIZE=5
+DB_MAX_OVERFLOW=10
+DB_POOL_TIMEOUT=30
+DB_POOL_RECYCLE=3600
+
+# Security Settings
+# IMPORTANT: Generate a secure secret key for production!
+# Generate with: python -c "import secrets; print(secrets.token_urlsafe(32))"
+SECRET_KEY=474a78cef197a78b937c533575573420
+ACCESS_TOKEN_EXPIRE_MINUTES=1440
+# 24 hours
+
+# CORS Settings
+# For development, use "*" to allow all origins
+# For production, specify exact origins: "https://yourapp.com,https://api.yourapp.com"
+CORS_ORIGINS=*
+
+# Logging
+LOG_LEVEL=INFO
+# Options: DEBUG, INFO, WARNING, ERROR, CRITICAL
+LOG_FILE=  # Leave empty for console-only logging, or specify path: ./logs/app.log
+
+# Rate Limiting (future implementation)
+RATE_LIMIT_PER_MINUTE=60
+
+# Server Configuration
+PORT=8000
+HOST=0.0.0.0
+
