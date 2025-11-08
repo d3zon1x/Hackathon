@@ -39,10 +39,17 @@ export async function register({ username, email, password }) {
   return handleResponse(res); // expecting created user object
 }
 
-export function setTokenCookie(token, days = 1) {
+export function setTokenCookie(token, remember = false, days = 30) {
   try {
-    const expires = new Date(Date.now() + days * 864e5).toUTCString();
-    document.cookie = `auth_token=${encodeURIComponent(token)}; Expires=${expires}; Path=/; SameSite=Strict`;
+    const base = `auth_token=${encodeURIComponent(token)}; Path=/; SameSite=Strict`;
+    if (remember) {
+      const maxAge = Math.max(1, Math.floor(days * 24 * 60 * 60));
+      const expires = new Date(Date.now() + maxAge * 1000).toUTCString();
+      document.cookie = `${base}; Expires=${expires}; Max-Age=${maxAge}`;
+    } else {
+      // session cookie (no Expires/Max-Age)
+      document.cookie = base;
+    }
   } catch {
     // ignore cookie set error
   }
@@ -89,7 +96,7 @@ export async function logoutServer() {
 
 export function clearToken() {
   try {
-    document.cookie = 'auth_token=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; SameSite=Strict';
+    document.cookie = 'auth_token=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict';
   } catch {
     // ignore
   }

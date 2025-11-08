@@ -144,13 +144,7 @@ const DashboardLayout = () => {
                         {isAuthed ? (
                             <h2 className="text-lg font-semibold text-slate-200">{`Welcome back, ${userName || 'User'}`}</h2>
                         ) : (
-                            <Link
-                                to="/login"
-                                className="relative group overflow-hidden rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-semibold px-4 py-2 shadow-lg shadow-indigo-900/40 focus:outline-none focus:ring-2 focus:ring-pink-300/50 active:scale-[.98] transition"
-                            >
-                                <span className="relative z-10">Sign In</span>
-                                <span className="absolute inset-0 bg-gradient-to-r from-pink-500 via-indigo-500 to-purple-500 opacity-0 group-hover:opacity-100 transition" />
-                            </Link>
+                            <h2 className="text-[22px] font-extrabold tracking-tight bg-gradient-to-r from-indigo-300 via-sky-200 to-pink-300 text-transparent bg-clip-text">Welcome to CommerceHub</h2>
                         )}
                         <div className="flex items-center gap-2">
                             <button className="p-2 text-slate-200 hover:bg-indigo-500/10 rounded-xl transition">
