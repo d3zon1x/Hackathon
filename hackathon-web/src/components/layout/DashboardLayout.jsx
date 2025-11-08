@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {Outlet, NavLink, Link} from 'react-router-dom';
+import { Outlet, NavLink, Link } from 'react-router-dom';
 import {
     LayoutDashboard,
     Package,
@@ -34,7 +34,7 @@ const menuItems = [
     },
 ];
 
-const DashboardLayout = () => {
+const DashboardLayout = ({ children }) => {
     const [userName, setUserName] = useState('');
     const [userEmail, setUserEmail] = useState('');
     const [isAuthed, setIsAuthed] = useState(false);
@@ -158,7 +158,7 @@ const DashboardLayout = () => {
 
                     {/* Page content */}
                     <div className="p-6">
-                        <Outlet/>
+                        {children ?? <Outlet />}
                     </div>
                 </main>
             </div>

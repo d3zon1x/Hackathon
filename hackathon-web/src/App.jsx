@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import DashboardLayout from './components/layout/DashboardLayout';
 import Dashboard from './pages/Dashboard';
 import Management from './pages/Management';
@@ -10,6 +10,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import NotFound from './pages/NotFound.jsx';
 import { LogoLoader } from './components/LogoLoader/LogoLoader';
+import Home from './pages/Home.jsx';
 
 const App = () => {
   const [isLoading, setIsLoading] = useState(false);
@@ -17,10 +18,7 @@ const App = () => {
 
   useEffect(() => {
     setIsLoading(true);
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 2000); // 2 секунды для двух пульсаций
-
+    const timer = setTimeout(() => setIsLoading(false), 2000);
     return () => clearTimeout(timer);
   }, [location]);
 
@@ -28,14 +26,12 @@ const App = () => {
     <>
       <LogoLoader isLoading={isLoading} />
       <Routes>
-        <Route path="/" element={<DashboardLayout />}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="management" element={<Management />} />
-          <Route path="products" element={<Products />} />
-          <Route path="export" element={<Export />} />
-          <Route path="settings" element={<Settings />} />
-        </Route>
+        <Route path="/" element={<Home />} />
+        <Route path="/dashboard" element={<DashboardLayout><Dashboard /></DashboardLayout>} />
+        <Route path="/management" element={<DashboardLayout><Management /></DashboardLayout>} />
+        <Route path="/products" element={<DashboardLayout><Products /></DashboardLayout>} />
+        <Route path="/export" element={<DashboardLayout><Export /></DashboardLayout>} />
+        <Route path="/settings" element={<DashboardLayout><Settings /></DashboardLayout>} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="*" element={<NotFound />} />
