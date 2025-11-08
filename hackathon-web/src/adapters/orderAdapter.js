@@ -6,17 +6,34 @@ const parseAmount = (value) => {
 };
 
 export const adaptBackendOrder = (backendOrder = {}) => {
-  const totalPrice = backendOrder?.totalPriceSet?.shopMoney;
-  const subtotalPrice = backendOrder?.subtotalPriceSet?.shopMoney;
+  const totalPrice = backendOrder?.totalPriceSet?.shopMoney ?? {
+    amount: backendOrder?.total_price ?? backendOrder?.totalPrice,
+    currencyCode: backendOrder?.currency,
+  };
+  const subtotalPrice = backendOrder?.subtotalPriceSet?.shopMoney ?? totalPrice;
+  const fulfillmentStatus =
+    backendOrder?.displayFulfillmentStatus ??
+    backendOrder?.fulfillment_status ??
+    backendOrder?.fulfillmentStatus ??
+    backendOrder?.status;
+  const financialStatus =
+    backendOrder?.displayFinancialStatus ??
+    backendOrder?.financial_status ??
+    backendOrder?.financialStatus;
+  const customerName =
+    backendOrder?.customerName ??
+    backendOrder?.customer?.displayName ??
+    backendOrder?.customer?.email ??
+    backendOrder?.email;
   return {
     id: backendOrder.id ?? backendOrder.name,
     orderNumber: backendOrder.name ?? backendOrder.id ?? 'N/A',
-    customerName: backendOrder.customer?.displayName ?? backendOrder.customer?.email ?? 'Unknown customer',
+    customerName: customerName ?? 'Unknown customer',
     total: parseAmount(totalPrice?.amount ?? subtotalPrice?.amount ?? 0),
     currency: totalPrice?.currencyCode ?? subtotalPrice?.currencyCode ?? 'USD',
     createdAt: backendOrder.createdAt ?? null,
-    fulfillmentStatus: backendOrder.displayFulfillmentStatus ?? 'UNKNOWN',
-    financialStatus: backendOrder.displayFinancialStatus ?? 'UNKNOWN',
+    fulfillmentStatus: fulfillmentStatus ?? 'UNKNOWN',
+    financialStatus: financialStatus ?? 'UNKNOWN',
     raw: backendOrder,
   };
 };

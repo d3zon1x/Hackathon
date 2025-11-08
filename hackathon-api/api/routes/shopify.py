@@ -1,38 +1,58 @@
 """FastAPI routes for Shopify Admin API integration."""
 from __future__ import annotations
 
-import os
-from functools import lru_cache
 from typing import Optional
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, validator
 
 from api.shopify.analytics import calculate_sales_metrics, get_top_products, get_sales_trend
 from api.shopify.client import ShopifyGraphQLClient, ShopifyAuthenticationError, ShopifyRateLimitError, ShopifyAPIError
 from api.shopify.queries import fetch_products, fetch_orders, fetch_inventory_levels, fetch_locations, fetch_customers
 from api.shopify.utils import fetch_all_pages
+from app.services.shopify_settings_service import (
+    ShopifySettings,
+    ShopifySettingsNotConfigured,
+    shopify_settings_service,
+)
 
 load_dotenv()
 
 router = APIRouter(prefix="/api/v1/shopify", tags=["shopify"])
 
 
-@lru_cache
-def _get_cached_client() -> ShopifyGraphQLClient:
-    shop_url = os.getenv("SHOPIFY_SHOP_URL")
-    access_token = os.getenv("SHOPIFY_ACCESS_TOKEN")
-    api_version = os.getenv("SHOPIFY_API_VERSION")
-    if not shop_url or not access_token:
-        raise RuntimeError("Shopify credentials are not configured")
-    return ShopifyGraphQLClient(shop_url=shop_url, access_token=access_token, api_version=api_version)
+class ShopifySettingsPayload(BaseModel):
+    """Incoming payload for saving or testing Shopify credentials."""
+
+    shop_url: str = Field(..., description="Shopify shop domain")
+    access_token: Optional[str] = Field(
+        default=None,
+        description="Admin API access token. Leave empty to reuse stored token.",
+    )
+    api_version: str = Field(default="2025-01", description="Shopify Admin API version")
+
+    @validator("shop_url")
+    def _normalize_shop_url(cls, value: str) -> str:  # pylint: disable=E0213
+        cleaned = value.strip()
+        if cleaned.startswith("https://"):
+            cleaned = cleaned[len("https://") :]
+        if cleaned.startswith("http://"):
+            cleaned = cleaned[len("http://") :]
+        return cleaned.rstrip("/")
 
 
 async def get_client() -> ShopifyGraphQLClient:
     try:
-        return _get_cached_client()
-    except RuntimeError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        settings = shopify_settings_service.get_settings()
+    except ShopifySettingsNotConfigured as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+    return ShopifyGraphQLClient(
+        shop_url=settings.shop_url,
+        access_token=settings.access_token,
+        api_version=settings.api_version,
+    )
 
 
 def _handle_query_error(exc: Exception) -> HTTPException:
@@ -43,6 +63,90 @@ def _handle_query_error(exc: Exception) -> HTTPException:
     if isinstance(exc, ShopifyAPIError):
         return HTTPException(status_code=400, detail=str(exc))
     return HTTPException(status_code=500, detail="Unexpected Shopify integration error")
+
+
+@router.get("/config")
+async def get_shopify_config() -> dict[str, object]:
+    """Expose whether Shopify credentials have been configured."""
+
+    if not shopify_settings_service.has_settings():
+        return {"configured": False}
+
+    settings = shopify_settings_service.get_settings()
+    return {
+        "configured": True,
+        "shop_url": settings.shop_url,
+        "api_version": settings.api_version,
+        "has_access_token": bool(settings.access_token),
+    }
+
+
+@router.post("/config")
+async def save_shopify_config(payload: ShopifySettingsPayload) -> dict[str, str]:
+    """Persist Shopify credentials for subsequent API calls."""
+
+    token_to_use: Optional[str] = payload.access_token
+    existing_settings: Optional[ShopifySettings] = None
+
+    if shopify_settings_service.has_settings():
+        existing_settings = shopify_settings_service.get_settings()
+        if token_to_use is None:
+            token_to_use = existing_settings.access_token
+
+    if not token_to_use:
+        raise HTTPException(status_code=400, detail="Access token is required")
+
+    settings_model = ShopifySettings(
+        shop_url=payload.shop_url,
+        access_token=token_to_use,
+        api_version=payload.api_version,
+    )
+
+    shopify_settings_service.save_settings(settings_model)
+    shopify_settings_service.reset_cache()
+    return {"message": "Shopify settings saved", "has_access_token": True}
+
+
+@router.post("/test-credentials")
+async def test_shopify_credentials(payload: ShopifySettingsPayload) -> dict[str, object]:
+    """Validate provided Shopify credentials by querying the shop object."""
+
+    token_to_use = payload.access_token
+    if token_to_use is None and shopify_settings_service.has_settings():
+        try:
+            token_to_use = shopify_settings_service.get_settings().access_token
+        except ShopifySettingsNotConfigured:  # pragma: no cover - race condition guard
+            token_to_use = None
+
+    if not token_to_use:
+        raise HTTPException(status_code=400, detail="Access token is required to test credentials")
+
+    client = ShopifyGraphQLClient(
+        shop_url=payload.shop_url,
+        access_token=token_to_use,
+        api_version=payload.api_version,
+    )
+
+    try:
+        response = await client.execute_query(
+            """
+            query getShopInfo {
+              shop {
+                name
+                primaryDomain { url }
+              }
+            }
+            """
+        )
+    except Exception as exc:  # pylint: disable=broad-except
+        raise _handle_query_error(exc) from exc
+
+    shop_data = (response or {}).get("data", {}).get("shop", {})
+    return {
+        "success": True,
+        "shop_name": shop_data.get("name"),
+        "primary_domain": (shop_data.get("primaryDomain") or {}).get("url"),
+    }
 
 
 @router.get("/products")

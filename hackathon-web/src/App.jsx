@@ -1,42 +1,55 @@
-import React, { useState, useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import React, { Suspense, lazy } from 'react';
+import { Routes, Route } from 'react-router-dom';
 import DashboardLayout from './components/layout/DashboardLayout';
-import Dashboard from './pages/Dashboard';
-import Management from './pages/Management';
-import Products from './pages/Products';
-import Export from './pages/Export';
-import Settings from './pages/Settings';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import NotFound from './pages/NotFound.jsx';
+import RequireAuth from './routes/RequireAuth.jsx';
+import ErrorBoundary from './components/ErrorBoundary';
+import { LoadingProvider, useLoading } from './context/LoadingContext';
 import { LogoLoader } from './components/LogoLoader/LogoLoader';
-import Home from './pages/Home.jsx';
 
-const App = () => {
-  const [isLoading, setIsLoading] = useState(false);
-  const location = useLocation();
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Management = lazy(() => import('./pages/Management'));
+const Products = lazy(() => import('./pages/Products'));
+const Export = lazy(() => import('./pages/Export'));
+const Settings = lazy(() => import('./pages/Settings'));
+const MLSuggestions = lazy(() => import('./pages/MLSuggestions'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Home = lazy(() => import('./pages/Home'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
-  useEffect(() => {
-    setIsLoading(true);
-    const timer = setTimeout(() => setIsLoading(false), 2000);
-    return () => clearTimeout(timer);
-  }, [location]);
+const AppRoutes = () => {
+  const { isGlobalLoading, loadingMessage } = useLoading();
 
   return (
     <>
-      <LogoLoader isLoading={isLoading} />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/dashboard" element={<DashboardLayout><Dashboard /></DashboardLayout>} />
-        <Route path="/management" element={<DashboardLayout><Management /></DashboardLayout>} />
-        <Route path="/products" element={<DashboardLayout><Products /></DashboardLayout>} />
-        <Route path="/export" element={<DashboardLayout><Export /></DashboardLayout>} />
-        <Route path="/settings" element={<DashboardLayout><Settings /></DashboardLayout>} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <LogoLoader isLoading={isGlobalLoading} message={loadingMessage} />
+      <Suspense fallback={<LogoLoader isLoading message="Loading application..." />}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route element={<RequireAuth><DashboardLayout /></RequireAuth>}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/management" element={<Management />} />
+            <Route path="/products" element={<Products />} />
+            <Route path="/ml-suggestions" element={<MLSuggestions />} />
+            <Route path="/export" element={<Export />} />
+            <Route path="/settings" element={<Settings />} />
+          </Route>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
     </>
+  );
+};
+
+const App = () => {
+  return (
+    <ErrorBoundary>
+      <LoadingProvider>
+        <AppRoutes />
+      </LoadingProvider>
+    </ErrorBoundary>
   );
 };
 

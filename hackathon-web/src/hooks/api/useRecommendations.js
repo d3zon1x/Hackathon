@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import recommendationService from '../../api/services/recommendationService';
+import { QUERY_KEYS } from '../../constants';
 
-export const useRecommendations = (filters = {}) => {
-  return useQuery({
-    queryKey: ['recommendations', filters],
+export const useRecommendations = (filters = {}) =>
+  useQuery({
+    queryKey: [QUERY_KEYS.RECOMMENDATIONS, filters],
     queryFn: () => recommendationService.getRecommendations(filters),
     staleTime: 2 * 60 * 1000,
     placeholderData: (previousData) => previousData,
+    retry: 1,
   });
-};
 
 export const useActionRecommendation = () => {
   const queryClient = useQueryClient();
@@ -17,7 +18,7 @@ export const useActionRecommendation = () => {
     mutationFn: ({ recommendationId, actionData }) =>
       recommendationService.actionRecommendation(recommendationId, actionData),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.RECOMMENDATIONS] });
     },
   });
 };
@@ -28,7 +29,7 @@ export const useGenerateRecommendations = () => {
   return useMutation({
     mutationFn: () => recommendationService.generateRecommendations(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.RECOMMENDATIONS] });
     },
   });
 };

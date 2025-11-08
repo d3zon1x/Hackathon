@@ -41,10 +41,15 @@ class Settings:
     )  # 24 hours default
 
     # CORS
-    CORS_ORIGINS: List[str] = os.getenv(
-        "CORS_ORIGINS",
-        "*"
-    ).split(",")
+    CORS_ORIGINS: List[str] = [
+        origin.strip()
+        for origin in os.getenv(
+            "CORS_ORIGINS",
+            "http://localhost:5173,http://127.0.0.1:5173,"
+            "http://localhost:5174,http://127.0.0.1:5174",
+        ).split(",")
+        if origin.strip()
+    ]
 
     # Rate Limiting (for future implementation)
     RATE_LIMIT_PER_MINUTE: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "60"))
@@ -97,6 +102,14 @@ class Settings:
                 "This is a security risk. Set specific origins in CORS_ORIGINS.",
                 SecurityWarning
             )
+        if "*" in self.CORS_ORIGINS:
+            warnings.warn(
+                "Removing wildcard entry from CORS origins because allow_credentials=True requires explicit origins.",
+                UserWarning,
+            )
+            self.CORS_ORIGINS = [origin for origin in self.CORS_ORIGINS if origin != "*"]
+        if not self.CORS_ORIGINS:
+            self.CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
         # Check token expiration
         if self.ACCESS_TOKEN_EXPIRE_MINUTES > 1440:  # More than 24 hours

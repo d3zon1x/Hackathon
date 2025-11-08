@@ -1,7 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import RefreshButton from '../components/RefreshButton';
+import RevenueTrendChart from '../components/charts/RevenueTrendChart';
+import OrderStatusChart from '../components/charts/OrderStatusChart';
 import { useOrders } from '../hooks/api/useOrders';
 import { useSalesAnalytics } from '../hooks/api/useAnalytics';
 import { features } from '../config/features';
+import { useLoading } from '../context/LoadingContext';
+import { QUERY_KEYS } from '../constants';
+import orderService from '../api/services/orderService';
+import { formatCurrency, formatDate, formatDateTime, formatStatus } from '../utils/formatters';
 
 const DEFAULT_STATS = {
     revenue: 45231,
@@ -11,9 +19,12 @@ const DEFAULT_STATS = {
 };
 
 const Dashboard = () => {
+    const queryClient = useQueryClient();
+    const { setIsGlobalLoading, setLoadingMessage } = useLoading();
     const [stats, setStats] = useState(DEFAULT_STATS);
     const [recentOrders, setRecentOrders] = useState([]);
     const [isSyncing, setIsSyncing] = useState(false);
+    const [isRefreshing, setIsRefreshing] = useState(false);
 
     const shouldUseBackendOrders = features.useBackendOrders;
     const shouldUseBackendAnalytics = features.useBackendAnalytics;
@@ -51,8 +62,15 @@ const Dashboard = () => {
     }, [analyticsError, analyticsErrorDetail]);
 
     useEffect(() => {
-        setIsSyncing(ordersLoading || analyticsLoading);
-    }, [ordersLoading, analyticsLoading]);
+        const loading = ordersLoading || analyticsLoading;
+        setIsSyncing(loading);
+        setIsGlobalLoading(loading);
+        if (loading) {
+            setLoadingMessage(isRefreshing ? 'Refreshing dashboard data...' : 'Loading dashboard data...');
+        }
+    }, [ordersLoading, analyticsLoading, isRefreshing, setIsGlobalLoading, setLoadingMessage]);
+
+    useEffect(() => () => setIsGlobalLoading(false), [setIsGlobalLoading]);
 
     useEffect(() => {
         if (!shouldUseBackendOrders) {
@@ -63,7 +81,7 @@ const Dashboard = () => {
             setRecentOrders(ordersData.orders.slice(0, 5));
             setStats((prev) => ({
                 ...prev,
-                orders: ordersData.orders.length,
+                orders: ordersData.total ?? ordersData.orders.length,
             }));
         }
     }, [ordersData, shouldUseBackendOrders]);
@@ -86,33 +104,58 @@ const Dashboard = () => {
         }
     }, [salesAnalytics, shouldUseBackendAnalytics]);
 
-    const formatCurrency = (amount) => {
-        const value = typeof amount === 'number' ? amount : Number.parseFloat(amount ?? 0);
-        if (Number.isNaN(value)) {
-            return '$0.00';
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        setLoadingMessage('Refreshing dashboard data...');
+        setIsGlobalLoading(true);
+        try {
+            try {
+                await orderService.syncOrders();
+            } catch (syncError) {
+                // eslint-disable-next-line no-console
+                console.error('Failed to sync orders', syncError);
+            }
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.ORDERS] }),
+                    queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.ANALYTICS] }),
+                ]);
+        } finally {
+            setTimeout(() => {
+                setIsRefreshing(false);
+                setIsGlobalLoading(false);
+            }, 500);
         }
-        return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
     };
 
-    const formatDate = (value) => {
-        if (!value) return '—';
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) {
-            return value;
-        }
-        return date.toISOString().slice(0, 10);
-    };
-
-    const formatStatus = (status) => {
-        if (!status) return 'processing';
-        return String(status).toLowerCase();
-    };
+    const canRefresh = shouldUseBackendOrders || shouldUseBackendAnalytics;
+    const fallbackOrderDate = formatDate(new Date().toISOString());
+    const refreshMessage = canRefresh
+        ? 'Data syncs on refresh (Real-time updates coming soon)'
+        : 'Manual refresh unavailable (backend disabled)';
+    const lastOrdersSyncedAt = ordersData?.syncedAt ?? null;
 
     return (
         <div className="p-6 space-y-6">
-            <div>
-                <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-300 via-sky-200 to-pink-300 text-transparent bg-clip-text">Dashboard</h1>
-                <p className="text-sm text-slate-400 mt-1">Monitor your app performance and activity</p>
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-300 via-sky-200 to-pink-300 text-transparent bg-clip-text">Dashboard</h1>
+                    <p className="text-sm text-slate-400 mt-1">Monitor your app performance and activity</p>
+                </div>
+                <div className="flex items-end gap-4">
+                    <RefreshButton
+                        onRefresh={handleRefresh}
+                        isRefreshing={isRefreshing || isSyncing}
+                        disabled={!canRefresh}
+                    />
+                    <div className="flex flex-col text-xs text-slate-400 italic gap-1">
+                        <span>{refreshMessage}</span>
+                        {lastOrdersSyncedAt && (
+                            <span className="text-slate-500 not-italic">
+                                Orders last sync: {formatDateTime(lastOrdersSyncedAt)}
+                            </span>
+                        )}
+                    </div>
+                </div>
             </div>
 
             {isSyncing && (
@@ -155,13 +198,13 @@ const Dashboard = () => {
                 <section
                     className="border border-indigo-500/20 bg-indigo-500/10 backdrop-blur-xl p-6 rounded-xl shadow-lg shadow-indigo-900/10">
                     <h2 className="text-lg font-semibold text-slate-200 mb-4">Revenue Trend</h2>
-                    <div className="h-48 flex items-center justify-center text-slate-400">[Chart placeholder]</div>
+                    <RevenueTrendChart />
                 </section>
 
                 <section
                     className="border border-indigo-500/20 bg-indigo-500/10 backdrop-blur-xl p-6 rounded-xl shadow-lg shadow-indigo-900/10">
                     <h2 className="text-lg font-semibold text-slate-200 mb-4">Order Status</h2>
-                    <div className="h-48 flex items-center justify-center text-slate-400">[Chart placeholder]</div>
+                    <OrderStatusChart />
                 </section>
             </div>
 
@@ -198,7 +241,7 @@ const Dashboard = () => {
                                 <tr className="border-b border-indigo-500/20 text-slate-300">
                                     <td className="px-4 py-3 font-mono">ORD-1234</td>
                                     <td className="px-4 py-3">John Doe</td>
-                                    <td className="px-4 py-3">2025-11-08</td>
+                                    <td className="px-4 py-3">{fallbackOrderDate}</td>
                                     <td className="px-4 py-3 font-medium">$125.50</td>
                                     <td className="px-4 py-3">
                                         <span className="px-2 py-1 rounded-md text-xs font-medium bg-indigo-500/20 text-indigo-300">

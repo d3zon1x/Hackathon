@@ -1,27 +1,32 @@
 import apiClient from '../client';
+import { API_ENDPOINTS } from '../../constants';
+
+const ORDERS_BASE = API_ENDPOINTS.ORDERS;
+const ORDERS_SYNC = API_ENDPOINTS.ORDERS_SYNC;
 
 const orderService = {
   async getOrders(params = {}) {
-    const response = await apiClient.get('/api/v1/shopify/orders', { params });
+    const response = await apiClient.get(ORDERS_BASE, { params });
     return response.data;
   },
 
   async getOrderById(orderId) {
-    const response = await apiClient.get('/api/v1/shopify/orders', {
-      params: { limit: 1, query: orderId },
-    });
-    const orders = response.data?.orders ?? [];
-    return orders[0] ?? null;
+    const response = await apiClient.get(`${ORDERS_BASE}/${encodeURIComponent(orderId)}`);
+    return response.data;
+  },
+
+  async syncOrders(payload = {}) {
+    const response = await apiClient.post(ORDERS_SYNC, payload);
+    return response.data;
   },
 
   async updateOrder(orderId, updates) {
-    // Backend update endpoint may not exist yet; keep method for future parity.
-    const response = await apiClient.patch(`/api/v1/orders/${orderId}`, updates);
+    const response = await apiClient.patch(`${ORDERS_BASE}/${orderId}`, updates);
     return response.data;
   },
 
   async createOrder(payload) {
-    const response = await apiClient.post('/api/v1/orders', payload);
+    const response = await apiClient.post(ORDERS_BASE, payload);
     return response.data;
   },
 };

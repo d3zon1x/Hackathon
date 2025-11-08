@@ -4,33 +4,38 @@ import {
     LayoutDashboard,
     Package,
     FileOutput,
-    Settings,
-    Moon,
-    Bell,
+    Settings as SettingsIcon,
+    Sparkles,
     User
 } from 'lucide-react';
 import { getToken } from '../../api/auth';
+import { ROUTES } from '../../constants';
 
 const menuItems = [
     {
         title: "Dashboard",
-        url: "/dashboard",
+        url: ROUTES.DASHBOARD,
         icon: LayoutDashboard,
     },
     {
         title: "Products",
-        url: "/products",
+        url: ROUTES.PRODUCTS,
         icon: Package,
     },
     {
+        title: "ML Suggestions",
+        url: ROUTES.ML_SUGGESTIONS,
+        icon: Sparkles,
+    },
+    {
         title: "Export",
-        url: "/export",
+        url: ROUTES.EXPORT,
         icon: FileOutput,
     },
     {
         title: "Settings",
-        url: "/settings",
-        icon: Settings,
+        url: ROUTES.SETTINGS,
+        icon: SettingsIcon,
     },
 ];
 
@@ -146,14 +151,9 @@ const DashboardLayout = ({ children }) => {
                         ) : (
                             <h2 className="text-[22px] font-extrabold tracking-tight bg-gradient-to-r from-indigo-300 via-sky-200 to-pink-300 text-transparent bg-clip-text">Welcome to CommerceHub</h2>
                         )}
-                        <div className="flex items-center gap-2">
-                            <button className="p-2 text-slate-200 hover:bg-indigo-500/10 rounded-xl transition">
-                                <Bell className="h-5 w-5"/>
-                            </button>
-                            <button className="p-2 text-slate-200 hover:bg-indigo-500/10 rounded-xl transition">
-                                <Moon className="h-5 w-5"/>
-                            </button>
-                        </div>
+                        <span className="text-xs sm:text-sm text-slate-400 italic">
+                            Manual refresh keeps data in sync.
+                        </span>
                     </header>
 
                     {/* Page content */}

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import analyticsService from '../../api/services/analyticsService';
+import { QUERY_KEYS } from '../../constants';
 
 const toNumber = (value) => {
   if (typeof value === 'number') return value;
@@ -10,7 +11,7 @@ const toNumber = (value) => {
 
 export const useSalesAnalytics = (days = 30, options = {}) => {
   return useQuery({
-    queryKey: ['analytics', 'sales', days],
+  queryKey: [QUERY_KEYS.ANALYTICS, 'sales', days],
     queryFn: () => analyticsService.getSalesAnalytics(days),
     select: (data) => ({
       totalRevenue: toNumber(data?.total_revenue),
@@ -26,7 +27,7 @@ export const useSalesAnalytics = (days = 30, options = {}) => {
 
 export const useTrendingProducts = ({ limit = 10, days = 30 } = {}, options = {}) => {
   return useQuery({
-    queryKey: ['analytics', 'trending-products', { limit, days }],
+  queryKey: [QUERY_KEYS.ANALYTICS, 'trending-products', { limit, days }],
     queryFn: () => analyticsService.getTrendingProducts(limit, days),
     select: (data) => ({
       products: data?.products ?? [],
@@ -40,7 +41,7 @@ export const useTrendingProducts = ({ limit = 10, days = 30 } = {}, options = {}
 
 export const useSalesTrend = (days = 30, options = {}) => {
   return useQuery({
-    queryKey: ['analytics', 'sales-trend', days],
+  queryKey: [QUERY_KEYS.ANALYTICS, 'sales-trend', days],
     queryFn: () => analyticsService.getSalesTrend(days),
     select: (data) => ({
       trend: data?.trend ?? data ?? [],

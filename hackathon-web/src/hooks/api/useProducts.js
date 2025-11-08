@@ -1,9 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import productService from '../../api/services/productService';
 import { adaptBackendProduct, adaptBackendProducts } from '../../adapters/productAdapter';
+import { QUERY_KEYS } from '../../constants';
 
 const adaptProductsResponse = (data) => ({
   products: adaptBackendProducts(data),
+  total: data?.total ?? data?.count ?? data?.items?.length ?? 0,
+  syncedAt: data?.synced_at ?? data?.syncedAt ?? null,
   pageInfo: data?.page_info ?? data?.pageInfo ?? null,
   raw: data,
 });
@@ -11,7 +14,7 @@ const adaptProductsResponse = (data) => ({
 export const useProducts = (params = {}, options = {}) => {
   const { enabled, ...queryOptions } = options;
   return useQuery({
-    queryKey: ['products', params],
+  queryKey: [QUERY_KEYS.PRODUCTS, params],
     queryFn: () => productService.getProducts(params),
     select: adaptProductsResponse,
     staleTime: 2 * 60 * 1000,
@@ -24,7 +27,7 @@ export const useProducts = (params = {}, options = {}) => {
 export const useProduct = (productId, options = {}) => {
   const { enabled, ...queryOptions } = options;
   return useQuery({
-    queryKey: ['product', productId],
+  queryKey: [QUERY_KEYS.PRODUCT, productId],
     queryFn: async () => {
       const raw = await productService.getProductById(productId);
       return raw ? adaptBackendProduct(raw) : null;
