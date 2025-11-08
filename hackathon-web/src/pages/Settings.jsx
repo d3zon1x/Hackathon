@@ -33,7 +33,8 @@ const Settings = () => {
             ...prev,
             shopUrl: data.shop_url ?? '',
             apiVersion: data.api_version ?? '2025-01',
-            accessToken: '',
+            accessToken: data.access_token ?? '',
+            accessTokenMasked: data.access_token_masked ?? '',
           }));
           setHasStoredToken(Boolean(data.has_access_token));
         } else {
@@ -79,6 +80,7 @@ const Settings = () => {
     const payload = {
       shop_url: shopifySettings.shopUrl.trim(),
       api_version: shopifySettings.apiVersion,
+      access_token: shopifySettings.accessToken.trim() || undefined,
     };
 
     const trimmedToken = shopifySettings.accessToken.trim();

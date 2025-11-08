@@ -73,10 +73,22 @@ async def get_shopify_config() -> dict[str, object]:
         return {"configured": False}
 
     settings = shopify_settings_service.get_settings()
+
+    # Mask the access token for security (show only last 4 characters)
+    masked_token = None
+    if settings.access_token:
+        token = settings.access_token
+        if len(token) > 4:
+            masked_token = f"{'*' * (len(token) - 4)}{token[-4:]}"
+        else:
+            masked_token = "****"
+
     return {
         "configured": True,
         "shop_url": settings.shop_url,
         "api_version": settings.api_version,
+        "access_token_masked": masked_token,  # Add masked token
+        "access_token": settings.access_token,
         "has_access_token": bool(settings.access_token),
     }
 
