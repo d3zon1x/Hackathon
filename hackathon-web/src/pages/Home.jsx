@@ -6,23 +6,11 @@ import Logo from '../assets/Logo.svg';
 const Home = () => {
   const navigate = useNavigate();
   const [authed, setAuthed] = useState(false);
-  const [userName, setUserName] = useState('');
 
   useEffect(() => {
     const token = getToken && getToken();
     if (token) {
       setAuthed(true);
-      try {
-        const parts = token.split('.');
-        if (parts.length === 3) {
-          const base64 = parts[1].replace(/-/g,'+').replace(/_/g,'/');
-          const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
-          const json = atob(padded);
-          const payload = JSON.parse(json);
-          const name = payload?.name || payload?.username || payload?.sub || '';
-          setUserName(name);
-        }
-      } catch {/* ignore */}
     }
   }, []);
 
@@ -44,7 +32,7 @@ const Home = () => {
               onClick={() => navigate('/dashboard')}
               className="group relative overflow-hidden rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 px-5 py-2.5 font-semibold text-white shadow-md shadow-indigo-900/40 focus:outline-none focus:ring-2 focus:ring-pink-300/50 active:scale-[.98]"
             >
-              <span className="relative z-10">Go to Dashboard{userName ? `, ${userName}` : ''}</span>
+              <span className="relative z-10">Go to Dashboard</span>
               <span className="absolute inset-0 bg-gradient-to-r from-pink-500 via-indigo-500 to-purple-500 opacity-0 group-hover:opacity-100 transition" />
             </button>
           ) : (
@@ -82,7 +70,7 @@ const Home = () => {
                 onClick={() => navigate('/dashboard')}
                 className="group relative overflow-hidden rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 px-8 py-3 font-semibold text-white shadow-lg shadow-indigo-900/40 focus:outline-none focus:ring-2 focus:ring-pink-300/50 active:scale-[.98]"
               >
-                <span className="relative z-10">Go to Dashboard{userName ? `, ${userName}` : ''}</span>
+                <span className="relative z-10">Go to Dashboard</span>
                 <span className="absolute inset-0 bg-gradient-to-r from-pink-500 via-indigo-500 to-purple-500 opacity-0 group-hover:opacity-100 transition" />
               </button>
             ) : (
