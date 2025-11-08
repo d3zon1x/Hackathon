@@ -1,6 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useOrders } from '../hooks/api/useOrders';
 import { useSalesAnalytics } from '../hooks/api/useAnalytics';
+import { useWebSocket } from '../hooks/useWebSocket';
+import { adaptBackendOrder } from '../adapters/orderAdapter';
 import { features } from '../config/features';
 
 const DEFAULT_STATS = {
@@ -10,13 +13,21 @@ const DEFAULT_STATS = {
     customers: 1842,
 };
 
+const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws';
+
 const Dashboard = () => {
     const [stats, setStats] = useState(DEFAULT_STATS);
     const [recentOrders, setRecentOrders] = useState([]);
     const [isSyncing, setIsSyncing] = useState(false);
+    const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
+
+    const queryClient = useQueryClient();
 
     const shouldUseBackendOrders = features.useBackendOrders;
     const shouldUseBackendAnalytics = features.useBackendAnalytics;
+    const shouldUseRealtimeOrders = features.useWebSocket && features.useRealtimeOrders && shouldUseBackendOrders;
+    const shouldUseRealtimeAnalytics = features.useWebSocket && features.useRealtimeAnalytics && shouldUseBackendAnalytics;
+    const enableRealtime = shouldUseRealtimeOrders || shouldUseRealtimeAnalytics;
 
     const {
         data: ordersData,
@@ -31,6 +42,57 @@ const Dashboard = () => {
         isError: analyticsError,
         error: analyticsErrorDetail,
     } = useSalesAnalytics(30, { enabled: shouldUseBackendAnalytics });
+
+    const handleRealtimeMessage = useCallback((message) => {
+        if (!message) return;
+
+        const eventType = message.event ?? message.type ?? message.topic;
+        if (!eventType) {
+            return;
+        }
+
+        if (shouldUseRealtimeOrders && (/orders?/iu.test(eventType) || eventType.startsWith('order'))) {
+            queryClient.invalidateQueries({ queryKey: ['orders'], exact: false });
+
+            const payload = message.data ?? message.payload ?? message.order ?? null;
+            if (payload) {
+                const normalized = adaptBackendOrder(payload);
+                if (normalized?.id) {
+                    setRecentOrders((prev) => {
+                        const withoutDuplicate = prev.filter((order) => order.id !== normalized.id);
+                        return [normalized, ...withoutDuplicate].slice(0, 5);
+                    });
+                }
+            }
+        }
+
+        if (shouldUseRealtimeAnalytics && eventType.startsWith('analytics')) {
+            queryClient.invalidateQueries({
+                predicate: (query) => Array.isArray(query.queryKey) && query.queryKey[0] === 'analytics',
+            });
+
+            const metrics = message.metrics ?? message.data ?? null;
+            const totalRevenue = metrics?.total_revenue ?? metrics?.totalRevenue;
+            const orderCount = metrics?.order_count ?? metrics?.orderCount;
+            if (totalRevenue != null || orderCount != null) {
+                setStats((prev) => ({
+                    ...prev,
+                    revenue: totalRevenue ?? prev.revenue,
+                    orders: orderCount ?? prev.orders,
+                }));
+            }
+        }
+    }, [queryClient, shouldUseRealtimeAnalytics, shouldUseRealtimeOrders]);
+
+    const { isConnected: websocketConnected } = useWebSocket(enableRealtime ? WS_URL : null, handleRealtimeMessage);
+
+    useEffect(() => {
+        if (!enableRealtime) {
+            setIsRealtimeConnected(false);
+            return;
+        }
+        setIsRealtimeConnected(websocketConnected);
+    }, [enableRealtime, websocketConnected]);
 
     const ordersErrorMessage = useMemo(() => {
         if (!ordersError) return null;
@@ -125,6 +187,12 @@ const Dashboard = () => {
                 <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
                     {ordersErrorMessage && <div>{ordersErrorMessage}</div>}
                     {analyticsErrorMessage && <div>{analyticsErrorMessage}</div>}
+                </div>
+            )}
+
+            {enableRealtime && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+                    {isRealtimeConnected ? 'Live updates enabled — new activity will appear automatically.' : 'Connecting to live updates…'}
                 </div>
             )}
 

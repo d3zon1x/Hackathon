@@ -2,5 +2,8 @@ export const features = {
   useBackendOrders: true,
   useBackendProducts: true,
   useBackendAnalytics: true,
-  useWebSocket: false,
+  useWebSocket: true,
+  useRealtimeOrders: true,
+  useRealtimeProducts: true,
+  useRealtimeAnalytics: true,
 };

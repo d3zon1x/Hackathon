@@ -1,5 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useProducts } from '../hooks/api/useProducts';
+import { useWebSocket } from '../hooks/useWebSocket';
+import { adaptBackendProduct } from '../adapters/productAdapter';
 import { features } from '../config/features';
 
 const formatCurrency = (amount) => {
@@ -13,8 +16,15 @@ const formatCurrency = (amount) => {
 const Products = () => {
   const [products, setProducts] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
 
   const shouldUseBackendProducts = features.useBackendProducts;
+  const shouldUseRealtimeProducts = features.useWebSocket && features.useRealtimeProducts && shouldUseBackendProducts;
+
+  const queryClient = useQueryClient();
+  const realtimeUrl = shouldUseRealtimeProducts
+    ? import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws'
+    : null;
 
   const {
     data: backendProducts,
@@ -22,6 +32,56 @@ const Products = () => {
     isError,
     error,
   } = useProducts({}, { enabled: shouldUseBackendProducts });
+
+  const handleRealtimeMessage = useCallback((message) => {
+    if (!shouldUseRealtimeProducts || !message) {
+      return;
+    }
+
+    const eventType = message.event ?? message.type ?? message.topic;
+    if (!eventType) {
+      return;
+    }
+
+    const isInventoryEvent = /inventory|stock/iu.test(eventType);
+    const isProductEvent = eventType.startsWith('product') || isInventoryEvent;
+    if (!isProductEvent) {
+      return;
+    }
+
+    queryClient.invalidateQueries({ queryKey: ['products'], exact: false });
+
+    const payload = message.data ?? message.payload ?? message.product ?? message.resource ?? null;
+    if (!payload) {
+      return;
+    }
+
+    const normalized = adaptBackendProduct(payload);
+    if (!normalized) {
+      return;
+    }
+
+    setProducts((prev) => {
+      const list = Array.isArray(prev) ? [...prev] : [];
+      const matchIndex = list.findIndex((item) => item?.id === normalized.id || item?.sku === normalized.sku);
+      if (matchIndex !== -1) {
+        list[matchIndex] = { ...list[matchIndex], ...normalized };
+        return list;
+      }
+      list.unshift(normalized);
+      return list;
+    });
+  }, [queryClient, shouldUseRealtimeProducts]);
+
+  const { isConnected: websocketConnected } = useWebSocket(realtimeUrl, handleRealtimeMessage);
+
+  useEffect(() => {
+    if (!shouldUseRealtimeProducts) {
+      setIsRealtimeConnected(false);
+      return;
+    }
+    setIsRealtimeConnected(websocketConnected);
+  }, [shouldUseRealtimeProducts, websocketConnected]);
 
   useEffect(() => {
     if (!shouldUseBackendProducts) {
@@ -65,6 +125,12 @@ const Products = () => {
       {errorMessage && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
           {errorMessage}
+        </div>
+      )}
+
+      {shouldUseRealtimeProducts && (
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+          {isRealtimeConnected ? 'Inventory changes will sync automatically.' : 'Connecting to live inventory updates…'}
         </div>
       )}
 
