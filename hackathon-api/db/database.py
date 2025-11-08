@@ -129,6 +129,9 @@ def init_db() -> None:
         # Import all models here to ensure they are registered with Base
         # Add new model imports as you create them
         from models.user import User
+        from models.catalog import Product, Order, OrderItem, InventorySnapshot
+        from models.finance import Invoice, PurchaseOrder, ReconciliationResult
+        from models.recommendation import RecommendationRecord
 
         # Create all tables
         Base.metadata.create_all(bind=engine)

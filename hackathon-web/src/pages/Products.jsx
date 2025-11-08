@@ -1,6 +1,54 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useProducts } from '../hooks/api/useProducts';
+import { features } from '../config/features';
+
+const formatCurrency = (amount) => {
+  const value = typeof amount === 'number' ? amount : Number.parseFloat(amount ?? 0);
+  if (Number.isNaN(value)) {
+    return '$0.00';
+  }
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
+};
 
 const Products = () => {
+  const [products, setProducts] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const shouldUseBackendProducts = features.useBackendProducts;
+
+  const {
+    data: backendProducts,
+    isLoading,
+    isError,
+    error,
+  } = useProducts({}, { enabled: shouldUseBackendProducts });
+
+  useEffect(() => {
+    if (!shouldUseBackendProducts) {
+      setProducts([]);
+      return;
+    }
+    if (backendProducts?.products?.length) {
+      setProducts(backendProducts.products);
+    }
+  }, [backendProducts, shouldUseBackendProducts]);
+
+  const filteredProducts = useMemo(() => {
+    if (!products.length) return [];
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return products;
+    return products.filter((product) => {
+      const name = product.name?.toLowerCase() ?? '';
+      const sku = product.sku?.toLowerCase() ?? '';
+      const category = product.category?.toLowerCase() ?? '';
+      return name.includes(term) || sku.includes(term) || category.includes(term);
+    });
+  }, [products, searchTerm]);
+
+  const errorMessage = isError
+    ? error?.message || error?.response?.data?.detail || 'Failed to load products from the backend'
+    : null;
+
   return (
     <div className="p-6 space-y-6">
       <div>
@@ -8,12 +56,26 @@ const Products = () => {
         <p className="text-sm text-slate-400 mt-1">Manage your product catalog</p>
       </div>
 
+      {isLoading && (
+        <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/10 p-4 text-sm text-slate-300">
+          Loading latest products...
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+          {errorMessage}
+        </div>
+      )}
+
       <div className="border border-indigo-500/20 bg-indigo-500/10 backdrop-blur-xl p-6 rounded-xl shadow-lg shadow-indigo-900/10">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex-1">
             <input
               type="search"
               placeholder="Search products..."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
               className="w-full px-4 py-2 rounded-xl bg-white/5 border border-indigo-500/20 text-slate-200 placeholder-slate-400 focus:outline-none focus:border-indigo-500/40 focus:ring-2 focus:ring-indigo-500/10 transition"
             />
           </div>
@@ -35,13 +97,24 @@ const Products = () => {
               </tr>
             </thead>
             <tbody>
-              <tr className="border-b border-indigo-500/20">
-                <td className="px-4 py-3 font-mono text-indigo-300">WH-001</td>
-                <td className="px-4 py-3 text-slate-200">Wireless Headphones</td>
-                <td className="px-4 py-3 text-slate-400">Electronics</td>
-                <td className="px-4 py-3 text-slate-200">45</td>
-                <td className="px-4 py-3 font-medium text-slate-200">$59.99</td>
-              </tr>
+              {filteredProducts.map((product) => (
+                <tr key={product.id ?? product.sku} className="border-b border-indigo-500/20">
+                  <td className="px-4 py-3 font-mono text-indigo-300">{product.sku || '—'}</td>
+                  <td className="px-4 py-3 text-slate-200">{product.name}</td>
+                  <td className="px-4 py-3 text-slate-400">{product.category}</td>
+                  <td className="px-4 py-3 text-slate-200">{product.stock}</td>
+                  <td className="px-4 py-3 font-medium text-slate-200">{formatCurrency(product.price)}</td>
+                </tr>
+              ))}
+              {!filteredProducts.length && (
+                <tr className="border-b border-indigo-500/20">
+                  <td className="px-4 py-3 font-mono text-indigo-300">WH-001</td>
+                  <td className="px-4 py-3 text-slate-200">Wireless Headphones</td>
+                  <td className="px-4 py-3 text-slate-400">Electronics</td>
+                  <td className="px-4 py-3 text-slate-200">45</td>
+                  <td className="px-4 py-3 font-medium text-slate-200">$59.99</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

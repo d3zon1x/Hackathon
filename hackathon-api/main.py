@@ -6,23 +6,27 @@ from fastapi import Depends, FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
 from api.routes.shopify import router as shopify_router
+from app.api.routes.recommendations import router as recommendations_router
 from api.routes.auth import router as auth_router
+from app.tasks.scheduled import start_scheduler
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from config import Settings
-from database import Base, SessionLocal, engine
+from db.database import SessionLocal, init_db
+from models import Invoice, PurchaseOrder, ReconciliationResult
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    init_db()
+    start_scheduler()
     yield
 
 
 app = FastAPI(lifespan=lifespan)
 
-origins = Settings.CORS_ORIGINS
+origins = Settings.CORS_ORIGINS  # already a list from config.py
 
 app.add_middleware(
     CORSMiddleware,
@@ -32,8 +36,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(auth_router)
 app.include_router(shopify_router)
+app.include_router(recommendations_router)
+app.include_router(auth_router)
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -50,8 +55,8 @@ async def root():
 
 @app.get("/health/db") # new endpoint to check database health
 async def db_health(db: Session = Depends(get_db)):
-    # db.execute(text("SELECT 1"))
-    # _ = (Invoice, PurchaseOrder, ReconciliationResult)
+    db.execute(text("SELECT 1"))
+    _ = (Invoice, PurchaseOrder, ReconciliationResult)
     return {"status": "ok"}
 
 #todo

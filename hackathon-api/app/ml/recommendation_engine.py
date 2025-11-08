@@ -1,0 +1,191 @@
+"""Core orchestration for generating inventory recommendations."""
+from __future__ import annotations
+
+from typing import Iterable, List, Optional
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.ml.anomaly_detection import TrendDetector
+from app.ml.feature_engineering import FeatureEngineer
+from app.ml.forecasting import DemandForecaster
+from app.ml.models import Recommendation, RecommendationPriority, RecommendationType, StockMetrics, TrendSignal
+from models.catalog import Product
+
+
+class RecommendationEngine:
+    """Coordinates feature engineering, forecasting, and rule evaluation."""
+
+    def __init__(self, db: Session):
+        self.db = db
+        self.feature_engineer = FeatureEngineer(db)
+        self.forecaster = DemandForecaster(db, self.feature_engineer)
+        self.trend_detector = TrendDetector(db, self.feature_engineer)
+
+    # ------------------------------------------------------------------
+    # Public API
+    # ------------------------------------------------------------------
+    def generate_recommendations(self) -> List[Recommendation]:
+        trending_signals = {signal.sku: signal for signal in self.trend_detector.detect_trending_products()}
+        slow_signals = {signal.sku: signal for signal in self.trend_detector.detect_slow_movers()}
+
+        recommendations: List[Recommendation] = []
+        for product in self._iter_products():
+            metrics = self.feature_engineer.calculate_stock_metrics(product.sku)
+            if not metrics:
+                continue
+
+            rec = self.check_restock_need(metrics)
+            if rec:
+                recommendations.append(rec)
+
+            rec = self.check_trending(metrics, trending_signals.get(product.sku))
+            if rec:
+                recommendations.append(rec)
+
+            rec = self.check_slow_mover(metrics, slow_signals.get(product.sku))
+            if rec:
+                recommendations.append(rec)
+
+            rec = self.check_seasonal_forecast(metrics)
+            if rec:
+                recommendations.append(rec)
+
+        recommendations.sort(key=lambda rec: (self._priority_bucket(rec.priority), rec.confidence), reverse=True)
+        return recommendations
+
+    # ------------------------------------------------------------------
+    # Rule evaluation helpers
+    # ------------------------------------------------------------------
+    def check_restock_need(self, metrics: StockMetrics) -> Optional[Recommendation]:
+        forecast = self.forecaster.predict_demand(metrics.sku, horizon_days=14)
+        avg_daily_sales = max(metrics.avg_daily_sales_30d, forecast.daily_demand)
+        if not avg_daily_sales:
+            return None
+
+        days_until_stockout = metrics.current_stock / max(avg_daily_sales, 1e-3)
+        if days_until_stockout >= 14:
+            return None
+
+        priority = RecommendationPriority.CRITICAL if days_until_stockout < 7 else RecommendationPriority.HIGH
+        reorder_qty = self.calculate_reorder_quantity(metrics, avg_daily_sales)
+
+        message = f"{metrics.product_name} will run out in {int(max(days_until_stockout, 1))} days - order now!"
+        reasoning = (
+            f"Current stock {metrics.current_stock} units, average daily sales {avg_daily_sales:.2f}. "
+            f"Lead time {metrics.lead_time_days} days with safety stock {metrics.safety_stock}."
+        )
+        lower, upper = forecast.confidence_interval
+        span = max(upper - lower, 0.0)
+        confidence = max(0.6, min(0.95, 1.0 - span / max(upper, 1.0)))
+
+        return Recommendation(
+            type=RecommendationType.URGENT_RESTOCK,
+            sku=metrics.sku,
+            product_name=metrics.product_name,
+            priority=priority,
+            message=message,
+            suggested_quantity=reorder_qty,
+            current_stock=metrics.current_stock,
+            days_until_stockout=days_until_stockout,
+            confidence=confidence,
+            reasoning=reasoning,
+        )
+
+    def check_trending(self, metrics: StockMetrics, signal: Optional[TrendSignal]) -> Optional[Recommendation]:
+        if not signal or not signal.is_trending:
+            return None
+        additional = max(int(metrics.avg_daily_sales_7d * 14 - metrics.current_stock), 0)
+        message = f"{metrics.product_name} sales up {signal.growth_rate * 100:.0f}% this week - stock up!"
+        reasoning = (
+            f"7-day avg {metrics.avg_daily_sales_7d:.2f} vs 30-day avg {metrics.avg_daily_sales_30d:.2f}. "
+            "Trend flagged by anomaly detection."
+        )
+        return Recommendation(
+            type=RecommendationType.TRENDING,
+            sku=metrics.sku,
+            product_name=metrics.product_name,
+            priority=RecommendationPriority.HIGH,
+            message=message,
+            suggested_quantity=additional if additional > 0 else None,
+            current_stock=metrics.current_stock,
+            growth_percentage=signal.growth_rate * 100,
+            confidence=min(0.9, max(0.5, 0.7 + signal.stability_index / 3)),
+            reasoning=reasoning,
+        )
+
+    def check_slow_mover(self, metrics: StockMetrics, signal: Optional[TrendSignal]) -> Optional[Recommendation]:
+        if not signal or not signal.is_slow_mover:
+            return None
+        message = (
+            f"{metrics.product_name} hasn't sold in {signal.days_since_last_sale} days - "
+            "consider discount or bundling"
+        )
+        reasoning = (
+            f"Inventory {metrics.current_stock} units with <0.5 average daily sales. "
+            f"Holding cost estimate {metrics.holding_cost_per_day or 0:.2f} per day."
+        )
+        return Recommendation(
+            type=RecommendationType.SLOW_MOVER,
+            sku=metrics.sku,
+            product_name=metrics.product_name,
+            priority=RecommendationPriority.MEDIUM,
+            message=message,
+            current_stock=metrics.current_stock,
+            confidence=0.85,
+            reasoning=reasoning,
+        )
+
+    def check_seasonal_forecast(self, metrics: StockMetrics) -> Optional[Recommendation]:
+        seasonality = self.forecaster.detect_seasonality(metrics.sku)
+        if not seasonality or seasonality["seasonal_lift"] <= 0.5:
+            return None
+        lift = seasonality["seasonal_lift"]
+        recommended_stock = int(max(metrics.current_stock, metrics.avg_daily_sales_30d * (1 + lift) * 30))
+        additional = max(recommended_stock - metrics.current_stock, 0)
+        if additional <= 0:
+            return None
+        message = (
+            f"Historical data shows {lift * 100:.0f}% demand increase soon - prepare inventory."
+        )
+        reasoning = (
+            f"Seasonal confidence {seasonality['confidence']:.2f}. "
+            f"Baseline daily sales {metrics.avg_daily_sales_30d:.2f}."
+        )
+        return Recommendation(
+            type=RecommendationType.SEASONAL,
+            sku=metrics.sku,
+            product_name=metrics.product_name,
+            priority=RecommendationPriority.MEDIUM,
+            message=message,
+            suggested_quantity=additional,
+            current_stock=metrics.current_stock,
+            confidence=float(seasonality["confidence"]),
+            reasoning=reasoning,
+        )
+
+    # ------------------------------------------------------------------
+    # Utility helpers
+    # ------------------------------------------------------------------
+    def calculate_reorder_quantity(self, metrics: StockMetrics, avg_daily_sales: float) -> int:
+        lead_time = metrics.lead_time_days or 14
+        safety_stock = metrics.safety_stock or 0
+        base = avg_daily_sales * lead_time + safety_stock
+        target_stock = avg_daily_sales * 45  # Aim for 45 day supply
+        desired_stock = max(base, target_stock)
+        quantity = int(max(desired_stock - metrics.current_stock, 0))
+        return quantity
+
+    def _iter_products(self) -> List[Product]:
+        stmt = select(Product)
+        return self.db.execute(stmt).scalars().all()
+
+    @staticmethod
+    def _priority_bucket(priority: RecommendationPriority) -> int:
+        order = {
+            RecommendationPriority.CRITICAL: 4,
+            RecommendationPriority.HIGH: 3,
+            RecommendationPriority.MEDIUM: 2,
+            RecommendationPriority.LOW: 1,
+        }
+        return order.get(priority, 0)
