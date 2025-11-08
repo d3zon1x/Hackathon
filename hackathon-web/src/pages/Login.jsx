@@ -1,5 +1,3 @@
-
-
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { login as apiLogin, setTokenCookie, getToken } from '../api/auth';
@@ -10,6 +8,7 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -26,7 +25,7 @@ const Login = () => {
     try {
       const res = await apiLogin({ login, password });
       if (res?.access_token) {
-        setTokenCookie(res.access_token);
+        setTokenCookie(res.access_token, rememberMe);
         navigate('/dashboard');
       } else {
         setError('Unexpected response from server');
@@ -98,7 +97,7 @@ const Login = () => {
 
           <div className="flex items-center justify-between text-sm">
             <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input type="checkbox" className="accent-indigo-400/80 w-4 h-4 rounded" />
+              <input type="checkbox" className="accent-indigo-400/80 w-4 h-4 rounded" checked={rememberMe} onChange={(e)=>setRememberMe(e.target.checked)} />
               <span className="text-slate-200">Remember me</span>
             </label>
             <Link to="/forgot" className="text-indigo-300 hover:text-indigo-200 transition underline-offset-4 hover:underline">Forgot password?</Link>
