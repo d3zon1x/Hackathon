@@ -5,13 +5,13 @@ from typing import Any, Dict
 
 import pytest
 
-from app.shopify.analytics import (
+from api.shopify import (
     SALES_ANALYTICS_QUERY,
     calculate_sales_metrics,
     get_sales_trend,
     get_top_products,
 )
-from app.shopify.queries import (
+from api.shopify import (
     GET_CUSTOMERS_QUERY,
     GET_INVENTORY_LEVELS_QUERY,
     GET_ORDERS_QUERY,
@@ -21,7 +21,7 @@ from app.shopify.queries import (
     fetch_orders,
     fetch_products,
 )
-from app.shopify.utils import parse_graphql_edges
+from api.shopify import parse_graphql_edges
 
 
 class FakeClient:

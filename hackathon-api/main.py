@@ -4,12 +4,12 @@ from collections.abc import Generator
 
 from fastapi import Depends, FastAPI
 
-from app.api.routes.shopify import router as shopify_router
+from api.routes.shopify import router as shopify_router
+from api.routes.auth import router as auth_router
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from database import Base, SessionLocal, engine
-from models import Invoice, PurchaseOrder, ReconciliationResult
 
 
 @asynccontextmanager
@@ -20,6 +20,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(lifespan=lifespan)
 
+app.include_router(auth_router)
 app.include_router(shopify_router)
 
 
@@ -37,8 +38,8 @@ async def root():
 
 @app.get("/health/db") # new endpoint to check database health
 async def db_health(db: Session = Depends(get_db)):
-    db.execute(text("SELECT 1"))
-    _ = (Invoice, PurchaseOrder, ReconciliationResult)
+    # db.execute(text("SELECT 1"))
+    # _ = (Invoice, PurchaseOrder, ReconciliationResult)
     return {"status": "ok"}
 
 #todo

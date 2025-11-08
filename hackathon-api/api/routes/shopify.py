@@ -5,23 +5,15 @@ import os
 from functools import lru_cache
 from typing import Optional
 
+from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.shopify.analytics import calculate_sales_metrics, get_sales_trend, get_top_products
-from app.shopify.client import (
-    ShopifyAPIError,
-    ShopifyAuthenticationError,
-    ShopifyGraphQLClient,
-    ShopifyRateLimitError,
-)
-from app.shopify.queries import (
-    fetch_customers,
-    fetch_inventory_levels,
-    fetch_locations,
-    fetch_orders,
-    fetch_products,
-)
-from app.shopify.utils import fetch_all_pages
+from api.shopify.analytics import calculate_sales_metrics, get_top_products, get_sales_trend
+from api.shopify.client import ShopifyGraphQLClient, ShopifyAuthenticationError, ShopifyRateLimitError, ShopifyAPIError
+from api.shopify.queries import fetch_products, fetch_orders, fetch_inventory_levels, fetch_locations, fetch_customers
+from api.shopify.utils import fetch_all_pages
+
+load_dotenv()
 
 router = APIRouter(prefix="/api/v1/shopify", tags=["shopify"])
 
