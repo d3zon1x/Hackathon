@@ -42,17 +42,22 @@ class ShopifySettingsService:
         self._cached_settings: Optional[ShopifySettings] = None
 
     def _load_from_disk(self) -> Optional[ShopifySettings]:
+        """Load settings from disk."""
         if not self._path.exists():
             return None
         try:
-            payload = json.loads(self._path.read_text(encoding="utf-8"))
-            return ShopifySettings(**payload)
-        except (json.JSONDecodeError, OSError, ValueError):  # pragma: no cover - defensive
+            json_text = self._path.read_text(encoding="utf-8")
+            # Pydantic v2: use model_validate_json() instead of parse_raw()
+            return ShopifySettings.model_validate_json(json_text)
+        except Exception as exc:
+            # Handle parsing errors gracefully
             return None
 
     def _write_to_disk(self, settings: ShopifySettings) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        self._path.write_text(settings.json(indent=2), encoding="utf-8")
+        """Persist settings to disk as JSON."""
+        # Pydantic v2: use model_dump_json() instead of json()
+        json_data = settings.model_dump_json(indent=2)
+        self._path.write_text(json_data, encoding="utf-8")
 
     def get_settings(self) -> ShopifySettings:
         with self._lock:

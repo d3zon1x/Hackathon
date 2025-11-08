@@ -82,7 +82,7 @@ async def get_shopify_config() -> dict[str, object]:
 
 
 @router.post("/config")
-async def save_shopify_config(payload: ShopifySettingsPayload) -> dict[str, str]:
+async def save_shopify_config(payload: ShopifySettingsPayload) -> dict[str, object]:
     """Persist Shopify credentials for subsequent API calls."""
 
     token_to_use: Optional[str] = payload.access_token
@@ -105,6 +105,7 @@ async def save_shopify_config(payload: ShopifySettingsPayload) -> dict[str, str]
     shopify_settings_service.save_settings(settings_model)
     shopify_settings_service.reset_cache()
     return {"message": "Shopify settings saved", "has_access_token": True}
+
 
 
 @router.post("/test-credentials")
