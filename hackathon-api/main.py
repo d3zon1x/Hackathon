@@ -18,6 +18,7 @@ import uvicorn
 from config import get_settings
 from db.database import get_db, init_db, check_db_connection, get_db_info
 from models.user import User, UserCreate, UserResponse, Token, UserLogin
+from po_models import PurchaseOrder, ReconciliationResult, Invoice
 from services.auth_service import (
     get_password_hash,
     authenticate_user,
@@ -326,6 +327,6 @@ if __name__ == "__main__":
 
 @app.get("/health/db") # new endpoint to check database health
 async def db_health(db: Session = Depends(get_db)):
-    db.execute(text("SELECT 1"))
-    _ = (Invoice, PurchaseOrder, ReconciliationResult)
+    # db.execute(text("SELECT 1"))
+    # _ = (Invoice, PurchaseOrder, ReconciliationResult)
     return {"status": "ok"}

@@ -128,7 +128,7 @@ def init_db() -> None:
     try:
         # Import all models here to ensure they are registered with Base
         # Add new model imports as you create them
-        from models.user import User  # noqa: F401
+        from models.user import User
 
         # Create all tables
         Base.metadata.create_all(bind=engine)
