@@ -1,6 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { register as apiRegister } from '../api/auth';
+import { getToken } from '../api/auth';
 
 const usernameRegex = /^[A-Za-z0-9_-]{3,50}$/; // допустимые символы, длина
 const passwordHasNumber = (v) => /\d/.test(v);
@@ -18,6 +19,13 @@ const Register = () => {
   const [success, setSuccess] = useState(false);
 
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const token = getToken && getToken();
+    if (token) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [navigate]);
 
   const usernameValid = usernameRegex.test(username);
   const passwordValid = password.length >= 8 && password.length <= 100 && passwordHasNumber(password) && passwordHasLetter(password);

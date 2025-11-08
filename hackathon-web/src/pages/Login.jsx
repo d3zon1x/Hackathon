@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+
+
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { login as apiLogin, setTokenCookie } from '../api/auth';
+import { login as apiLogin, setTokenCookie, getToken } from '../api/auth';
 
 const Login = () => {
   const [login, setLogin] = useState(''); // логин или почта
@@ -9,6 +11,13 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const token = getToken && getToken();
+    if (token) {
+      navigate('/dashboard', { replace: true });
+    }
+  }, [navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

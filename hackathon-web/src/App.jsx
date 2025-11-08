@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import DashboardLayout from './components/layout/DashboardLayout';
 import Dashboard from './pages/Dashboard';
 import Management from './pages/Management';
@@ -13,7 +13,7 @@ import NotFound from './pages/NotFound.jsx';
 const App = () => (
   <Routes>
     <Route path="/" element={<DashboardLayout />}>
-      <Route index element={<Navigate to="/dashboard" replace />} />
+      <Route index element={<Dashboard />} />
       <Route path="dashboard" element={<Dashboard />} />
       <Route path="management" element={<Management />} />
       <Route path="products" element={<Products />} />
