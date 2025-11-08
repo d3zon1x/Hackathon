@@ -1,7 +1,53 @@
 import React from 'react';
 
 const Products = () => {
-  return <h1>Products</h1>;
+  return (
+    <div className="p-6 space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-300 via-sky-200 to-pink-300 text-transparent bg-clip-text">Products</h1>
+        <p className="text-sm text-slate-400 mt-1">Manage your product catalog</p>
+      </div>
+
+      <div className="border border-indigo-500/20 bg-indigo-500/10 backdrop-blur-xl p-6 rounded-xl shadow-lg shadow-indigo-900/10">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="flex-1">
+            <input
+              type="search"
+              placeholder="Search products..."
+              className="w-full px-4 py-2 rounded-xl bg-white/5 border border-indigo-500/20 text-slate-200 placeholder-slate-400 focus:outline-none focus:border-indigo-500/40 focus:ring-2 focus:ring-indigo-500/10 transition"
+            />
+          </div>
+          <button className="relative group overflow-hidden px-6 py-2 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-semibold shadow-lg shadow-indigo-900/40 transition hover:shadow-indigo-900/50 active:opacity-90">
+            <span className="relative z-10">Add product</span>
+            <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-indigo-500 to-purple-500 opacity-0 group-hover:opacity-100 transition" />
+          </button>
+        </div>
+
+        <div className="mt-6 overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="border-b border-indigo-500/20">
+                <th className="px-4 py-3 text-sm font-medium text-slate-400">SKU</th>
+                <th className="px-4 py-3 text-sm font-medium text-slate-400">Name</th>
+                <th className="px-4 py-3 text-sm font-medium text-slate-400">Category</th>
+                <th className="px-4 py-3 text-sm font-medium text-slate-400">Stock</th>
+                <th className="px-4 py-3 text-sm font-medium text-slate-400">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-b border-indigo-500/20">
+                <td className="px-4 py-3 font-mono text-indigo-300">WH-001</td>
+                <td className="px-4 py-3 text-slate-200">Wireless Headphones</td>
+                <td className="px-4 py-3 text-slate-400">Electronics</td>
+                <td className="px-4 py-3 text-slate-200">45</td>
+                <td className="px-4 py-3 font-medium text-slate-200">$59.99</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default Products;
