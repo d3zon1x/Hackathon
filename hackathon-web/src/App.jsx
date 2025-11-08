@@ -8,15 +8,7 @@ import Export from './pages/Export';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
 import Register from './pages/Register';
-
-const NotFound = () => (
-  <div className="flex min-h-screen items-center justify-center">
-    <div className="text-center">
-      <h1 className="text-4xl font-bold text-gray-800">404</h1>
-      <p className="mt-2 text-gray-600">Страница не найдена</p>
-    </div>
-  </div>
-);
+import NotFound from './pages/NotFound.jsx';
 
 const App = () => (
   <Routes>

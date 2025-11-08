@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter } from 'react-router-dom';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import Dashboard from '../pages/Dashboard';
 import Management from '../pages/Management';
@@ -7,15 +7,7 @@ import Export from '../pages/Export';
 import Login from '../pages/Login';
 import Register from '../pages/Register';
 import Settings from '../pages/Settings';
-
-const NotFound = () => (
-  <div className="flex min-h-screen items-center justify-center">
-    <div className="text-center">
-      <h1 className="text-4xl font-bold text-gray-800">404</h1>
-      <p className="mt-2 text-gray-600">Страница не найдена</p>
-    </div>
-  </div>
-);
+import NotFound from '../pages/NotFound';
 
 export const router = createBrowserRouter([
   {
