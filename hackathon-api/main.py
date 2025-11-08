@@ -2,12 +2,13 @@ from contextlib import asynccontextmanager
 
 from collections.abc import Generator
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, WebSocket, WebSocketDisconnect
 from starlette.middleware.cors import CORSMiddleware
 
 from api.routes.shopify import router as shopify_router
 from app.api.routes.recommendations import router as recommendations_router
 from api.routes.auth import router as auth_router
+from api.routes.webhooks import router as webhooks_router
 from app.tasks.scheduled import start_scheduler
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -15,6 +16,7 @@ from sqlalchemy.orm import Session
 from config import Settings
 from db.database import SessionLocal, init_db
 from models import Invoice, PurchaseOrder, ReconciliationResult
+from app.realtime.manager import manager
 
 
 @asynccontextmanager
@@ -39,6 +41,7 @@ app.add_middleware(
 app.include_router(shopify_router)
 app.include_router(recommendations_router)
 app.include_router(auth_router)
+app.include_router(webhooks_router)
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -52,6 +55,19 @@ def get_db() -> Generator[Session, None, None]:
 @app.get("/")
 async def root():
     return {"message": "Hello World"}
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await manager.connect(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        await manager.disconnect(websocket)
+    except Exception:  # pragma: no cover - defensive cleanup
+        await manager.disconnect(websocket)
+
 
 @app.get("/health/db") # new endpoint to check database health
 async def db_health(db: Session = Depends(get_db)):
