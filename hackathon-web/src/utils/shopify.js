@@ -103,6 +103,17 @@ export const getProductAdminUrl = (product) => {
 };
 
 /**
+ * Generate Shopify admin URL for an order
+ * @param {object} order - Order object with id or gid
+ * @returns {string} - Shopify admin order URL
+ */
+export const getOrderAdminUrl = (order) => {
+  const storeName = getShopifyStoreName(order);
+  const orderId = extractShopifyId(order.id || order.gid);
+  return `https://admin.shopify.com/store/${storeName}/orders/${orderId}`;
+};
+
+/**
  * Open Shopify admin product page in a new tab
  * @param {object} product - Product object
  */
