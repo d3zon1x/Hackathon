@@ -51,6 +51,11 @@ const Dashboard = () => {
 
     useEffect(() => () => setIsGlobalLoading(false), [setIsGlobalLoading]);
 
+    // Auto-refresh on mount
+    useEffect(() => {
+        handleRefresh();
+    }, []);
+
     const handleRefresh = async () => {
         setIsRefreshing(true);
         setLoadingMessage('Refreshing dashboard data...');

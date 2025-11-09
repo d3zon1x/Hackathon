@@ -3,6 +3,7 @@ export const API_ENDPOINTS = {
   SHOPIFY: '/api/v1/shopify',
   SHOPIFY_ORDERS: '/api/v1/shopify/orders',
   SHOPIFY_PRODUCTS: '/api/v1/shopify/products',
+  SHOPIFY_ORDERS_EXPORT: '/api/v1/shopify/orders/export',
   ORDERS: '/api/v1/orders',
   ORDERS_SYNC: '/api/v1/orders/sync',
   PRODUCTS: '/api/v1/products',

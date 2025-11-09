@@ -7,6 +7,17 @@ const parseAmount = (value) => {
   return Number.isNaN(parsed) ? 0 : parsed;
 };
 
+const normalizeStoreDomain = (value) => {
+  if (!value) return '';
+  let domain = String(value).trim();
+  domain = domain.replace(/^https?:\/\//, '').replace(/\/.*/, '');
+  const dotIndex = domain.indexOf('.');
+  if (dotIndex === -1) {
+    return domain;
+  }
+  return domain.substring(0, dotIndex);
+};
+
 export const adaptBackendOrder = (backendOrder = {}) => {
   const totalPrice = backendOrder?.totalPriceSet?.shopMoney ?? {
     amount: backendOrder?.total_price ?? backendOrder?.totalPrice,
@@ -27,6 +38,18 @@ export const adaptBackendOrder = (backendOrder = {}) => {
     backendOrder?.customer?.displayName ??
     backendOrder?.customer?.email ??
     backendOrder?.email;
+  const storeDomain =
+    backendOrder?.store_domain ??
+    backendOrder?.storeDomain ??
+    backendOrder?.shopDomain ??
+    backendOrder?.shop?.permanentDomain ??
+    backendOrder?.shop?.myshopifyDomain ??
+    backendOrder?.shop?.domain ??
+    backendOrder?.raw?.shopDomain ??
+    backendOrder?.raw?.shop?.permanentDomain ??
+    backendOrder?.raw?.shop?.myshopifyDomain ??
+    backendOrder?.raw?.shop?.domain;
+  const normalizedStoreDomain = normalizeStoreDomain(storeDomain);
   const rawId = backendOrder.id ?? backendOrder.name;
   return {
     id: extractShopifyId(rawId) || rawId,
@@ -39,6 +62,7 @@ export const adaptBackendOrder = (backendOrder = {}) => {
     fulfillmentStatus: fulfillmentStatus ?? 'UNKNOWN',
     financialStatus: financialStatus ?? 'UNKNOWN',
     shop: backendOrder.shop,
+    shopDomain: normalizedStoreDomain || undefined,
     raw: backendOrder,
   };
 };

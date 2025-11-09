@@ -149,6 +149,19 @@ async def action_recommendation(
     return {"message": f"Recommendation {action_msg} successfully"}
 
 
+@router.delete("/{recommendation_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_recommendation(
+    recommendation_id: int,
+    db: Session = Depends(get_db),
+) -> None:
+    record = db.get(RecommendationRecord, recommendation_id)
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recommendation not found")
+
+    db.delete(record)
+    db.commit()
+
+
 @router.get("/preferences/stats")
 async def get_preference_stats(db: Session = Depends(get_db)) -> dict:
     """Get statistics about user preferences and dismissed recommendations."""

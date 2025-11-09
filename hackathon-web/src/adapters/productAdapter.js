@@ -30,6 +30,17 @@ const extractVariants = (backendProduct = {}) => {
   return [];
 };
 
+const normalizeStoreDomain = (value) => {
+  if (!value) return '';
+  let domain = String(value).trim();
+  domain = domain.replace(/^https?:\/\//, '').replace(/\/.*/, '');
+  const dotIndex = domain.indexOf('.');
+  if (dotIndex === -1) {
+    return domain;
+  }
+  return domain.substring(0, dotIndex);
+};
+
 export const adaptBackendProduct = (backendProduct = {}) => {
   const variants = extractVariants(backendProduct);
   const primaryVariant = variants[0] ?? null;
@@ -38,6 +49,14 @@ export const adaptBackendProduct = (backendProduct = {}) => {
     price: backendProduct.selling_price ?? backendProduct.price,
   };
   const chosenVariant = primaryVariant ?? fallbackVariant;
+  const storeDomain =
+    backendProduct?.store_domain ??
+    backendProduct?.storeDomain ??
+    backendProduct?.shopDomain ??
+    backendProduct?.shop?.permanentDomain ??
+    backendProduct?.shop?.myshopifyDomain ??
+    backendProduct?.shop?.domain;
+  const normalizedStoreDomain = normalizeStoreDomain(storeDomain);
   const rawId = backendProduct.id ?? backendProduct.gid ?? backendProduct.sku ?? 'N/A';
   return {
     id: extractShopifyId(rawId) || rawId,
@@ -48,6 +67,7 @@ export const adaptBackendProduct = (backendProduct = {}) => {
     stock: parseInventory(backendProduct),
     price: parsePrice(chosenVariant ?? {}),
     shop: backendProduct.shop,
+    shopDomain: normalizedStoreDomain || undefined,
     raw: backendProduct,
   };
 };

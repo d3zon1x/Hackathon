@@ -4,6 +4,7 @@ import { API_ENDPOINTS } from '../../constants';
 const ORDERS_BASE = API_ENDPOINTS.ORDERS;
 const ORDERS_SYNC = API_ENDPOINTS.ORDERS_SYNC;
 const SHOPIFY_ORDERS = API_ENDPOINTS.SHOPIFY_ORDERS;
+const SHOPIFY_ORDERS_EXPORT = API_ENDPOINTS.SHOPIFY_ORDERS_EXPORT;
 
 const orderService = {
   async getOrders(params = {}) {
@@ -14,6 +15,14 @@ const orderService = {
   async getShopifyOrders(params = {}) {
     const response = await apiClient.get(SHOPIFY_ORDERS, { params });
     return response.data;
+  },
+
+  async exportShopifyOrders(params = {}) {
+    const response = await apiClient.get(SHOPIFY_ORDERS_EXPORT, {
+      params,
+      responseType: 'blob',
+    });
+    return response;
   },
 
   async getOrderById(orderId) {

@@ -15,7 +15,7 @@ export const useProducts = (params = {}, options = {}) => {
   const { enabled, ...queryOptions } = options;
   return useQuery({
   queryKey: [QUERY_KEYS.PRODUCTS, params],
-    queryFn: () => productService.getProducts(params),
+  queryFn: () => productService.getShopifyProducts(params),
     select: adaptProductsResponse,
     staleTime: 2 * 60 * 1000,
     placeholderData: (previousData) => previousData,

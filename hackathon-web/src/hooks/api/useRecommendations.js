@@ -33,3 +33,14 @@ export const useGenerateRecommendations = () => {
     },
   });
 };
+
+export const useDeleteRecommendation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (recommendationId) => recommendationService.deleteRecommendation(recommendationId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.RECOMMENDATIONS] });
+    },
+  });
+};

@@ -41,6 +41,7 @@ class ShopifyGraphQLClient:
             raise ValueError("access_token is required")
 
         normalized_shop_url = shop_url.replace("https://", "").replace("http://", "").rstrip("/")
+        shop_slug = normalized_shop_url.split(".")[0]
         version = api_version or os.getenv("SHOPIFY_API_VERSION", "2025-01")
 
         self._endpoint = f"https://{normalized_shop_url}/admin/api/{version}/graphql.json"
@@ -50,6 +51,16 @@ class ShopifyGraphQLClient:
             "Accept": "application/json",
         }
         self._timeout = timeout
+        self._shop_hostname = normalized_shop_url
+        self._store_slug = shop_slug
+
+    @property
+    def shop_hostname(self) -> str:
+        return self._shop_hostname
+
+    @property
+    def store_slug(self) -> str:
+        return self._store_slug
 
     async def execute_query(self, query: str, variables: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Execute a GraphQL query against Shopify.

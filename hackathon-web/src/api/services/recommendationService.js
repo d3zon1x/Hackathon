@@ -21,6 +21,11 @@ const recommendationService = {
     const response = await apiClient.post(`${RECOMMENDATIONS_BASE}/generate`);
     return response.data;
   },
+
+  async deleteRecommendation(recommendationId) {
+    const response = await apiClient.delete(`${RECOMMENDATIONS_BASE}/${recommendationId}`);
+    return response.data;
+  },
 };
 
 export default recommendationService;

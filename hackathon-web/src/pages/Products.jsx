@@ -7,9 +7,8 @@ import { useProducts } from '../hooks/api/useProducts';
 import { features } from '../config/features';
 import { useLoading } from '../context/LoadingContext';
 import { QUERY_KEYS } from '../constants';
-import productService from '../api/services/productService';
-import { formatCurrency, formatDateTime } from '../utils/formatters';
-import { getProductAdminUrl } from '../utils/shopify';
+import { formatCurrency } from '../utils/formatters';
+import { openShopifyProduct } from '../utils/shopify';
 
 const ITEMS_PER_PAGE = 15;
 
@@ -28,8 +27,10 @@ const Products = () => {
   const {
     data: backendProducts,
     isLoading,
+    isFetching,
     isError,
     error,
+    refetch,
   } = useProducts({}, { enabled: shouldUseBackendProducts });
 
   useEffect(() => {
@@ -43,33 +44,28 @@ const Products = () => {
   }, [backendProducts, shouldUseBackendProducts]);
 
   useEffect(() => {
-    if (isLoading) {
+    const busy = (isLoading || isFetching) && shouldUseBackendProducts;
+    if (busy) {
       setLoadingMessage(isRefreshing ? 'Refreshing product catalog...' : 'Loading product catalog...');
+    } else {
+      setLoadingMessage('');
     }
-    setIsGlobalLoading(isLoading);
-  }, [isLoading, isRefreshing, setIsGlobalLoading, setLoadingMessage]);
+    setIsGlobalLoading(busy);
+  }, [isLoading, isFetching, isRefreshing, shouldUseBackendProducts, setIsGlobalLoading, setLoadingMessage]);
 
   useEffect(() => () => setIsGlobalLoading(false), [setIsGlobalLoading]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    setLoadingMessage('Syncing Shopify product catalog...');
-    setIsGlobalLoading(true);
     try {
-      try {
-        await productService.syncProducts();
-      } catch (syncError) {
-        // eslint-disable-next-line no-console
-        console.error('Failed to sync products', syncError);
-      }
       await queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.PRODUCTS] });
+      await refetch();
     } catch (syncError) {
       // eslint-disable-next-line no-console
       console.error('Failed to sync products', syncError);
     } finally {
       setTimeout(() => {
         setIsRefreshing(false);
-        setIsGlobalLoading(false);
       }, 500);
     }
   };
@@ -126,12 +122,6 @@ const Products = () => {
     : null;
 
   const canRefresh = shouldUseBackendProducts;
-  const refreshMessage = canRefresh
-    ? 'Data syncs on refresh (Real-time updates coming soon)'
-    : 'Manual refresh unavailable (backend disabled)';
-
-  const lastSyncedAt = backendProducts?.syncedAt ?? null;
-  const productCount = backendProducts?.total ?? products.length;
 
   return (
     <div className="p-6 space-y-6">
@@ -147,7 +137,7 @@ const Products = () => {
         />
       </div>
 
-      {isLoading && (
+      {(isLoading || isFetching) && (
         <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/10 p-4 text-sm text-slate-300">
           Loading latest products...
         </div>
@@ -225,7 +215,7 @@ const Products = () => {
                   <td className="px-4 py-3 font-medium text-slate-200">{formatCurrency(product.price)}</td>
                   <td className="px-4 py-3">
                     <button
-                      onClick={() => window.open(getProductAdminUrl(product), '_blank')}
+                      onClick={() => openShopifyProduct(product)}
                       className="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 hover:border-indigo-500/50 transition-colors"
                       title={`Open product ${product.id} in Shopify`}
                     >
