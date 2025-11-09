@@ -8,7 +8,7 @@ import {
 import { useProducts } from '../hooks/api/useProducts';
 import { useLoading } from '../context/LoadingContext';
 import { STATUS_COLORS } from '../constants';
-import { getProductAdminUrl, openShopifyProduct } from '../utils/shopify';
+import { extractShopifyId, getProductAdminUrl, openShopifyProduct } from '../utils/shopify';
 import RefreshButton from '../components/RefreshButton';
 
 const iconByType = {
@@ -157,10 +157,10 @@ const MLSuggestions = () => {
   const productsIndex = useMemo(() => {
     const bySku = new Map();
     const byGid = new Map();
-    const byId = new Map();
+    const byNumericId = new Map();
     const list = productsData?.products;
     if (!Array.isArray(list)) {
-      return { bySku, byGid, byId };
+      return { bySku, byGid, byNumericId };
     }
 
     list.forEach((product) => {
@@ -171,16 +171,19 @@ const MLSuggestions = () => {
         sku: product.sku ?? null,
         shopDomain: product.shopDomain ?? null,
         name: product.name ?? null,
+        rawId: product.raw?.id ?? null,
       };
 
       if (basePayload.sku) {
         bySku.set(String(basePayload.sku).toLowerCase(), basePayload);
       }
-      if (basePayload.gid) {
-        byGid.set(String(basePayload.gid), basePayload);
+      const normalizedNumericId = extractShopifyId(basePayload.gid ?? basePayload.id ?? basePayload.rawId);
+      if (normalizedNumericId) {
+        byNumericId.set(String(normalizedNumericId), basePayload);
       }
-      if (basePayload.id) {
-        byId.set(String(basePayload.id), basePayload);
+      if (basePayload.gid ?? basePayload.rawId) {
+        const gidKey = String(basePayload.gid ?? basePayload.rawId);
+        byGid.set(gidKey, basePayload);
       }
 
       const variantSources = [];
@@ -203,16 +206,31 @@ const MLSuggestions = () => {
           ...basePayload,
           sku: variantSku,
         });
+        const variantGid = variant?.id;
+        if (variantGid) {
+          byGid.set(String(variantGid), {
+            ...basePayload,
+            gid: variantGid,
+          });
+          const variantNumeric = extractShopifyId(variantGid);
+          if (variantNumeric) {
+            byNumericId.set(String(variantNumeric), {
+              ...basePayload,
+              id: variantNumeric,
+              gid: variantGid,
+            });
+          }
+        }
       });
     });
 
-    return { bySku, byGid, byId };
+    return { bySku, byGid, byNumericId };
   }, [productsData]);
 
   const resolveProductPayload = useCallback(
     (rec) => {
       if (!rec) return null;
-      const { bySku, byGid, byId } = productsIndex;
+      const { bySku, byGid, byNumericId } = productsIndex;
       const skuCandidates = [rec.sku, rec.product_sku, rec.raw?.sku]
         .filter(Boolean)
         .map((value) => String(value).toLowerCase());
@@ -222,7 +240,7 @@ const MLSuggestions = () => {
         }
       }
 
-      const gidCandidates = [rec.gid, rec.product_gid, rec.raw?.product?.gid]
+      const gidCandidates = [rec.product_gid, rec.raw?.product?.gid, rec.gid, rec.raw?.gid]
         .filter(Boolean)
         .map((value) => String(value));
       for (const candidate of gidCandidates) {
@@ -231,12 +249,19 @@ const MLSuggestions = () => {
         }
       }
 
-      const idCandidates = [rec.product_id, rec.productId]
+      const idCandidates = [
+        rec.product_id,
+        rec.productId,
+        rec.raw?.product_id,
+        rec.raw?.productId,
+        rec.raw?.product?.id,
+        rec.raw?.id,
+      ]
         .filter(Boolean)
         .map((value) => String(value));
       for (const candidate of idCandidates) {
-        if (byId.has(candidate)) {
-          return byId.get(candidate);
+        if (byNumericId.has(candidate)) {
+          return byNumericId.get(candidate);
         }
       }
 
@@ -248,29 +273,50 @@ const MLSuggestions = () => {
   const buildShopifyPayload = useCallback(
     (rec) => {
       if (!rec) {
-        return {
-          id: undefined,
-          gid: undefined,
-          sku: undefined,
-          shopDomain: undefined,
-        };
+        return null;
       }
 
       const matched = resolveProductPayload(rec);
       if (matched) {
+        const numericId = extractShopifyId(matched.gid ?? matched.rawId ?? matched.id);
         return {
-          id: matched.id ?? matched.gid ?? rec.id ?? rec.gid,
-          gid: matched.gid ?? matched.id ?? rec.gid ?? rec.id,
-          sku: matched.sku ?? rec.sku,
+          id: numericId || undefined,
+          gid: matched.gid ?? matched.rawId ?? matched.id ?? undefined,
+          sku: matched.sku ?? rec.sku ?? undefined,
           shopDomain: matched.shopDomain ?? rec.shopDomain,
           name: matched.name ?? rec.product_name ?? rec.productName,
         };
       }
 
+      const fallbackNumericId = extractShopifyId(
+        rec.product_gid ??
+        rec.product_id ??
+        rec.productId ??
+        rec.raw?.product?.gid ??
+        rec.raw?.product?.id ??
+        rec.raw?.product_id ??
+        rec.raw?.productId ??
+        rec.raw?.gid ??
+        rec.raw?.id ??
+        rec.shopify_product_id ??
+        rec.shopifyProductId
+      );
+      const fallbackGid =
+        rec.product_gid ??
+        rec.raw?.product?.gid ??
+        rec.raw?.gid ??
+        rec.shopify_product_gid ??
+        rec.shopifyProductGid ??
+        undefined;
+
+      if (!fallbackNumericId && !rec.sku) {
+        return null;
+      }
+
       return {
-        id: rec.product_id ?? rec.productId ?? undefined,
-        gid: rec.product_gid ?? rec.productGid ?? undefined,
-        sku: rec.sku,
+        id: fallbackNumericId || undefined,
+        gid: fallbackGid || undefined,
+        sku: rec.sku ?? rec.product_sku ?? undefined,
         shopDomain:
           rec.shopDomain ??
           rec.store_domain ??
@@ -279,7 +325,8 @@ const MLSuggestions = () => {
           rec.shop?.myshopifyDomain ??
           rec.shop?.domain ??
           rec.raw?.shopDomain ??
-          rec.raw?.storeDomain,
+          rec.raw?.storeDomain ??
+          undefined,
         name: rec.product_name ?? rec.productName ?? null,
       };
     },
@@ -369,17 +416,17 @@ const MLSuggestions = () => {
            <div className="text-center py-12 text-slate-400">Loading recommendations...</div>
          ) : recommendations.length > 0 ? (
            recommendations.map((rec) => {
-            const priorityKey = rec.priority ? rec.priority.toUpperCase() : 'MEDIUM';
-            const priorityBubbleColor =
-              rec.priority === 'critical'
-                ? 'bg-rose-500/20'
-                : rec.priority === 'high'
-                ? 'bg-amber-500/20'
-                : rec.priority === 'medium'
-                ? 'bg-indigo-500/20'
-                : 'bg-slate-500/20';
-            const shopifyPayload = buildShopifyPayload(rec);
-            const productAdminUrl = shopifyPayload ? getProductAdminUrl(shopifyPayload) : null;
+             const priorityKey = rec.priority ? rec.priority.toUpperCase() : 'MEDIUM';
+             const priorityBubbleColor =
+               rec.priority === 'critical'
+                 ? 'bg-rose-500/20'
+                 : rec.priority === 'high'
+                 ? 'bg-amber-500/20'
+                 : rec.priority === 'medium'
+                 ? 'bg-indigo-500/20'
+                 : 'bg-slate-500/20';
+             const shopifyPayload = buildShopifyPayload(rec);
+             const productAdminUrl = shopifyPayload ? getProductAdminUrl(shopifyPayload) : null;
 
             return (
               <div
@@ -442,8 +489,9 @@ const MLSuggestions = () => {
                   <div className="flex flex-wrap sm:flex-row gap-2">
                     <button
                       type="button"
-                      onClick={() => openShopifyProduct(shopifyPayload)}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 text-sm font-medium transition flex items-center gap-1.5 justify-center"
+                      onClick={() => shopifyPayload && openShopifyProduct(shopifyPayload)}
+                      disabled={!shopifyPayload}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 text-sm font-medium transition flex items-center gap-1.5 justify-center disabled:opacity-50 disabled:cursor-not-allowed"
                       title="View product in Shopify admin"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
