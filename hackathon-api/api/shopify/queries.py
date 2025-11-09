@@ -223,6 +223,7 @@ query getCustomers($first: Int!, $after: String, $query: String) {
 }
 """
 
+
 GET_CUSTOMERS_COUNT_QUERY = """
 query getCustomersCount($query: String) {
   customersCount(query: $query)
@@ -302,10 +303,10 @@ async def fetch_customers(
 
 
 async def fetch_customers_count(
-    client: ShopifyGraphQLClient,
-    *,
-    query: Optional[str] = None,
+  client: ShopifyGraphQLClient,
+  *,
+  query: Optional[str] = None,
 ) -> int:
-    variables = _clean_variables({"query": query})
-    response = await client.execute_query(GET_CUSTOMERS_COUNT_QUERY, variables)
-    return int(response.get("data", {}).get("customersCount") or 0)
+  variables = _clean_variables({"query": query})
+  response = await client.execute_query(GET_CUSTOMERS_COUNT_QUERY, variables)
+  return int(response["data"].get("customersCount", 0) or 0)

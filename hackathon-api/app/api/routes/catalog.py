@@ -194,8 +194,9 @@ def list_orders(
     # Filter out canceled orders unless explicitly requested
     if not include_canceled:
         valid_statuses = ['paid', 'pending', 'partially_paid', 'authorized', 'partially_refunded']
+        normalized_status = func.lower(Order.financial_status)
         status_filter = or_(
-            Order.financial_status.in_(valid_statuses),
+            normalized_status.in_(valid_statuses),
             Order.financial_status.is_(None)
         )
         query = query.where(status_filter)
