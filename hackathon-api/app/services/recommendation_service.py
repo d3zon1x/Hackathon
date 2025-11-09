@@ -29,10 +29,13 @@ def session_scope() -> Iterable[Session]:
         session.close()
 
 
-def run_recommendation_engine() -> None:
+def run_recommendation_engine() -> int:
+    """Run recommendation engine and return count of recommendations generated."""
     with session_scope() as session:
         recommendations = generate_and_persist_recommendations(session)
-        logger.info("Generated %s recommendations", len(recommendations))
+        count = len(recommendations)
+        logger.info("Generated %s recommendations", count)
+        return count
 
 
 def generate_and_persist_recommendations(session: Session) -> List[Recommendation]:
