@@ -24,12 +24,6 @@ const NotFound = () => {
             <span className="relative z-10">Go Back</span>
             <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-indigo-500 to-purple-500 opacity-0 group-hover:opacity-100 transition" />
           </button>
-          <Link to="/login" className="block text-sm text-indigo-300 hover:text-indigo-200 transition font-medium">
-            Sign In
-          </Link>
-          <Link to="/register" className="block text-xs text-slate-400 hover:text-slate-200 transition">
-            Create an account
-          </Link>
         </div>
       </div>
     </div>
