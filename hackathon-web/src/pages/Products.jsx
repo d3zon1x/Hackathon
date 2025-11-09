@@ -142,26 +142,36 @@ const Products = () => {
           <table className="w-full text-left">
             <thead>
               <tr className="border-b border-indigo-500/20">
-                <th className="px-4 py-3 text-sm font-medium text-slate-400">SKU</th>
+                <th className="px-4 py-3 text-sm font-medium text-slate-400">Product ID</th>
                 <th className="px-4 py-3 text-sm font-medium text-slate-400">Name</th>
                 <th className="px-4 py-3 text-sm font-medium text-slate-400">Category</th>
                 <th className="px-4 py-3 text-sm font-medium text-slate-400">Stock</th>
                 <th className="px-4 py-3 text-sm font-medium text-slate-400">Price</th>
+                <th className="px-4 py-3 text-sm font-medium text-slate-400">Actions</th>
               </tr>
             </thead>
             <tbody>
               {filteredProducts.map((product) => (
                 <tr key={product.id ?? product.sku} className="border-b border-indigo-500/20">
-                  <td className="px-4 py-3 font-mono text-indigo-300">{product.sku || '—'}</td>
+                  <td className="px-4 py-3 font-mono text-indigo-300">{product.id || '—'}</td>
                   <td className="px-4 py-3 text-slate-200">{product.name}</td>
                   <td className="px-4 py-3 text-slate-400">{product.category}</td>
                   <td className="px-4 py-3 text-slate-200">{product.stock}</td>
                   <td className="px-4 py-3 font-medium text-slate-200">{formatCurrency(product.price)}</td>
+                  <td className="px-4 py-3">
+                    <button
+                      onClick={() => window.open(`https://admin.shopify.com/store/${product.shop || 'your-store'}/products/${product.id}`, '_blank')}
+                      className="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 hover:border-indigo-500/50 transition-colors"
+                      title={`Open product ${product.id}`}
+                    >
+                      Open
+                    </button>
+                  </td>
                 </tr>
               ))}
               {!filteredProducts.length && !isLoading && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
                     No products found. Trigger a sync to pull your Shopify catalog.
                   </td>
                 </tr>

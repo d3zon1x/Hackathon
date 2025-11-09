@@ -25,6 +25,7 @@ export const ROUTES = {
   HOME: '/',
   DASHBOARD: '/dashboard',
   PRODUCTS: '/products',
+  ORDERS: '/orders',
   MANAGEMENT: '/management',
   EXPORT: '/export',
   ML_SUGGESTIONS: '/ml-suggestions',

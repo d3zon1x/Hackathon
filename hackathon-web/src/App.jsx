@@ -9,6 +9,7 @@ import { LogoLoader } from './components/LogoLoader/LogoLoader';
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Management = lazy(() => import('./pages/Management'));
 const Products = lazy(() => import('./pages/Products'));
+const Orders = lazy(() => import('./pages/Orders'));
 const Export = lazy(() => import('./pages/Export'));
 const Settings = lazy(() => import('./pages/Settings'));
 const MLSuggestions = lazy(() => import('./pages/MLSuggestions'));
@@ -30,6 +31,7 @@ const AppRoutes = () => {
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/management" element={<Management />} />
             <Route path="/products" element={<Products />} />
+            <Route path="/orders" element={<Orders />} />
             <Route path="/ml-suggestions" element={<MLSuggestions />} />
             <Route path="/export" element={<Export />} />
             <Route path="/settings" element={<Settings />} />
