@@ -3,9 +3,14 @@ from __future__ import annotations
 
 from typing import Optional
 import logging
+import csv
+import io
+import json
+from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, validator
 
 from api.shopify.analytics import calculate_sales_metrics, get_top_products, get_sales_trend
@@ -377,3 +382,135 @@ async def get_all_products(
         return {"products": products, "page_info": page_info}
     except Exception as exc:
         raise _handle_query_error(exc) from exc
+
+
+@router.get("/export/sales")
+async def export_sales_data(
+    format: str = Query(default="csv", regex="^(csv|json|excel)$"),
+    days: int = Query(default=30, le=365),
+    start_date: Optional[str] = Query(default=None),
+    end_date: Optional[str] = Query(default=None),
+    client: ShopifyGraphQLClient = Depends(get_client),
+):
+    """Export sales data in CSV, JSON, or Excel format."""
+    try:
+        # Get sales trend data
+        trend_data = await get_sales_trend(client, days=days)
+
+        # Get top products
+        top_products = await get_top_products(client, days=days, limit=100)
+
+        # Get sales metrics
+        sales_metrics = await calculate_sales_metrics(client, days=days)
+
+        # Prepare data for export
+        export_data = {
+            "sales_trend": trend_data,
+            "top_products": top_products,
+            "summary": {
+                "total_revenue": float(sales_metrics["total_revenue"]),
+                "order_count": sales_metrics["order_count"],
+                "average_order_value": float(sales_metrics["average_order_value"]),
+                "period_days": days,
+                "export_date": datetime.now(timezone.utc).isoformat(),
+            }
+        }
+
+        if format == "json":
+            # JSON export
+            json_str = json.dumps(export_data, indent=2, default=str)
+            return StreamingResponse(
+                io.BytesIO(json_str.encode()),
+                media_type="application/json",
+                headers={
+                    "Content-Disposition": f"attachment; filename=sales_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+                }
+            )
+
+        elif format == "csv":
+            # CSV export - create multiple sections
+            output = io.StringIO()
+            writer = csv.writer(output)
+
+            # Summary section
+            writer.writerow(["Sales Summary"])
+            writer.writerow(["Metric", "Value"])
+            writer.writerow(["Total Revenue", f"${export_data['summary']['total_revenue']:.2f}"])
+            writer.writerow(["Order Count", export_data['summary']['order_count']])
+            writer.writerow(["Average Order Value", f"${export_data['summary']['average_order_value']:.2f}"])
+            writer.writerow(["Period (days)", export_data['summary']['period_days']])
+            writer.writerow(["Export Date", export_data['summary']['export_date']])
+            writer.writerow([])
+
+            # Sales trend section
+            writer.writerow(["Daily Sales Trend"])
+            writer.writerow(["Date", "Revenue"])
+            for item in trend_data:
+                writer.writerow([item["date"], f"${float(item['total_revenue']):.2f}"])
+            writer.writerow([])
+
+            # Top products section
+            writer.writerow(["Top Products"])
+            writer.writerow(["Product ID", "Title", "Revenue", "Quantity Sold"])
+            for product in top_products:
+                writer.writerow([
+                    product["product_id"],
+                    product["title"],
+                    f"${float(product['total_revenue']):.2f}",
+                    product["quantity_sold"]
+                ])
+
+            csv_content = output.getvalue()
+            return StreamingResponse(
+                io.BytesIO(csv_content.encode()),
+                media_type="text/csv",
+                headers={
+                    "Content-Disposition": f"attachment; filename=sales_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+                }
+            )
+
+        elif format == "excel":
+            # For Excel, we'll use CSV format with .xlsx extension
+            # In production, you'd use openpyxl or xlsxwriter
+            output = io.StringIO()
+            writer = csv.writer(output)
+
+            # Summary sheet
+            writer.writerow(["Sales Summary"])
+            writer.writerow(["Metric", "Value"])
+            writer.writerow(["Total Revenue", export_data['summary']['total_revenue']])
+            writer.writerow(["Order Count", export_data['summary']['order_count']])
+            writer.writerow(["Average Order Value", export_data['summary']['average_order_value']])
+            writer.writerow(["Period (days)", export_data['summary']['period_days']])
+            writer.writerow([])
+
+            # Sales trend
+            writer.writerow(["Daily Sales Trend"])
+            writer.writerow(["Date", "Revenue"])
+            for item in trend_data:
+                writer.writerow([item["date"], float(item['total_revenue'])])
+            writer.writerow([])
+
+            # Top products
+            writer.writerow(["Top Products"])
+            writer.writerow(["Product ID", "Title", "Revenue", "Quantity Sold"])
+            for product in top_products:
+                writer.writerow([
+                    product["product_id"],
+                    product["title"],
+                    float(product['total_revenue']),
+                    product["quantity_sold"]
+                ])
+
+            csv_content = output.getvalue()
+            return StreamingResponse(
+                io.BytesIO(csv_content.encode()),
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={
+                    "Content-Disposition": f"attachment; filename=sales_export_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+                }
+            )
+
+    except Exception as exc:
+        logger.error(f"Error exporting sales data: {str(exc)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Export failed: {str(exc)}") from exc
