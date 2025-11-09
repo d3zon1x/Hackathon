@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { AlertTriangle, Calendar, Package, RefreshCw, TrendingUp } from 'lucide-react';
 import {
   useActionRecommendation,
@@ -19,6 +19,8 @@ const getIcon = (type) => iconByType[type] ?? <Package className="h-5 w-5" />;
 
 const MLSuggestions = () => {
   const [selectedPriority, setSelectedPriority] = useState('all');
+  const [generationStatus, setGenerationStatus] = useState(null);
+  const [statusPollingInterval, setStatusPollingInterval] = useState(null);
   const { setIsGlobalLoading, setLoadingMessage } = useLoading();
 
   const {
@@ -34,20 +36,58 @@ const MLSuggestions = () => {
   const generateMutation = useGenerateRecommendations();
   const actionMutation = useActionRecommendation();
 
-  const isGenerating = generateMutation.status === 'pending';
+  const isGenerating = generateMutation.status === 'pending' || generationStatus?.is_running;
   const isActing = actionMutation.status === 'pending';
+
+  // Check generation status from API
+  const checkStatus = useCallback(async () => {
+    try {
+      const response = await fetch('http://localhost:8000/api/v1/recommendations/status');
+      if (!response.ok) return;
+      const status = await response.json();
+      setGenerationStatus(status);
+
+      // If generation completed, stop polling and refresh recommendations
+      if (!status.is_running && statusPollingInterval) {
+        clearInterval(statusPollingInterval);
+        setStatusPollingInterval(null);
+        if (status.last_run) {
+          await refetch();
+        }
+      }
+    } catch (err) {
+      console.error('Failed to fetch generation status:', err);
+    }
+  }, [statusPollingInterval, refetch]);
 
   useEffect(() => {
     const loading = (isLoading || isGenerating || isActing) && !isError;
     setIsGlobalLoading(loading);
     if (loading) {
-      setLoadingMessage('Preparing AI-powered recommendations...');
+      if (isGenerating) {
+        setLoadingMessage('AI is analyzing your inventory, forecasting demand, and detecting trends...');
+      } else {
+        setLoadingMessage('Preparing AI-powered recommendations...');
+      }
     } else {
       setLoadingMessage('');
     }
   }, [isLoading, isGenerating, isActing, isError, setIsGlobalLoading, setLoadingMessage]);
 
-  useEffect(() => () => setIsGlobalLoading(false), [setIsGlobalLoading]);
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      setIsGlobalLoading(false);
+      if (statusPollingInterval) {
+        clearInterval(statusPollingInterval);
+      }
+    };
+  }, [setIsGlobalLoading, statusPollingInterval]);
+
+  // Check status on mount
+  useEffect(() => {
+    checkStatus();
+  }, []);
 
   const recommendations = useMemo(() => {
     if (!recommendationsData) return [];
@@ -70,8 +110,15 @@ const MLSuggestions = () => {
   const handleGenerateRecommendations = async () => {
     try {
       await generateMutation.mutateAsync();
-      await refetch();
-    } catch {
+
+      // Start polling for status every 2 seconds
+      const interval = setInterval(checkStatus, 2000);
+      setStatusPollingInterval(interval);
+
+      // Also do an immediate status check
+      await checkStatus();
+    } catch (err) {
+      console.error('Failed to generate recommendations:', err);
       // errors handled via toast layer elsewhere
     }
   };
@@ -98,18 +145,24 @@ const MLSuggestions = () => {
             ML Suggestions
           </h1>
           <p className="text-sm text-slate-400 mt-1">AI-powered inventory recommendations</p>
-         </div>
-         <button
-           type="button"
-           onClick={handleGenerateRecommendations}
-           disabled={isGenerating}
-           className="group relative overflow-hidden px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-semibold shadow-lg shadow-indigo-900/40 flex items-center gap-2 disabled:opacity-50"
-         >
-           <RefreshCw className={`h-4 w-4 ${isGenerating ? 'animate-spin' : ''}`} />
-           <span>{isGenerating ? 'Analyzing...' : 'Generate New'}</span>
-           <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-indigo-500 to-purple-500 opacity-0 group-hover:opacity-100 transition" />
-         </button>
-       </div>
+          {generationStatus && generationStatus.last_run && (
+            <p className="text-xs text-slate-500 mt-1">
+              Last generated: {new Date(generationStatus.last_run * 1000).toLocaleString()}
+              {' '}({generationStatus.last_run_count} recommendations in {generationStatus.last_run_duration?.toFixed(2)}s)
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={handleGenerateRecommendations}
+          disabled={isGenerating}
+          className="group relative overflow-hidden px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-semibold shadow-lg shadow-indigo-900/40 flex items-center gap-2 disabled:opacity-50"
+        >
+          <RefreshCw className={`h-4 w-4 ${isGenerating ? 'animate-spin' : ''}`} />
+          <span>{isGenerating ? 'Analyzing...' : 'Generate New'}</span>
+          <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-indigo-500 to-purple-500 opacity-0 group-hover:opacity-100 transition" />
+        </button>
+      </div>
 
        <div className="flex flex-wrap gap-2">
          {priorities.map((priority) => (
