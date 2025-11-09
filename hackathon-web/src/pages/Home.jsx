@@ -235,12 +235,9 @@ const Home = () => {
                             { label: 'Vite', icon: LogoVite },
                             { label: 'TailwindCSS', icon: LogoTailwind },
                             { label: 'FastAPI', icon: LogoFastApi },
-                            { label: 'PostgreSQL', icon: LogoPostgres },
                             { label: 'Redis', icon: LogoRedis },
                             { label: 'JWT', icon: LogoJwt },
                             { label: 'Shopify API', icon: LogoShopify },
-                            { label: 'Stripe', icon: LogoStripe },
-                            { label: 'Webhooks', icon: LogoWebhooks },
                           ];
                           const doubled = [...tech, ...tech];
                           return (
