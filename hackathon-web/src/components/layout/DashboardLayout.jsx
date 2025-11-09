@@ -22,6 +22,11 @@ const menuItems = [
         icon: LayoutDashboard,
     },
     {
+        title: "ML Suggestions",
+        url: ROUTES.ML_SUGGESTIONS,
+        icon: Sparkles,
+    },
+    {
         title: "Products",
         url: ROUTES.PRODUCTS,
         icon: Package,
@@ -30,11 +35,6 @@ const menuItems = [
         title: "Orders",
         url: ROUTES.ORDERS,
         icon: ShoppingCart,
-    },
-    {
-        title: "ML Suggestions",
-        url: ROUTES.ML_SUGGESTIONS,
-        icon: Sparkles,
     },
     {
         title: "Export",
