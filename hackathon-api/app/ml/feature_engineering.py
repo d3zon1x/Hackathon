@@ -136,8 +136,8 @@ class FeatureEngineer:
             product_name=metrics.product_name,
             growth_rate=float(growth_rate),
             stability_index=1.0 - min(abs(metrics.velocity_trend), 1.0),
-            is_trending=seven > 0 and growth_rate >= 0.5,
-            is_slow_mover=(seven < 0.5 and metrics.current_stock >= 100) or (last_sale is not None and last_sale >= 30),
+            is_trending=seven > 0 and growth_rate >= 0.2,  # Lowered from 0.5 to 0.2
+            is_slow_mover=(thirty < 1.0 and metrics.current_stock >= 50) or (last_sale is not None and last_sale >= 30),  # Relaxed criteria
             days_since_last_sale=last_sale,
             inventory_value=inventory_value,
         )

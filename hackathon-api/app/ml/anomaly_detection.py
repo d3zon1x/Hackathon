@@ -26,7 +26,8 @@ class TrendDetector:
         dataset = self._build_dataset()
         if dataset.empty:
             return []
-        growth_mask = dataset["growth_rate"] > 0.5
+        # Lowered threshold from 0.5 to 0.2 (20% growth) to detect more trending products
+        growth_mask = dataset["growth_rate"] > 0.2
         trending = dataset[growth_mask]
         if len(trending) >= 5:
             scores = self._score_dataset(trending)
@@ -39,7 +40,8 @@ class TrendDetector:
         dataset = self._build_dataset()
         if dataset.empty:
             return []
-        slow_mask = (dataset["avg_daily_sales_30d"] < 0.5) & (dataset["current_stock"] >= 100)
+        # Relaxed criteria: lowered sales threshold from 0.5 to 1.0 and stock from 100 to 50
+        slow_mask = (dataset["avg_daily_sales_30d"] < 1.0) & (dataset["current_stock"] >= 50)
         slow = dataset[slow_mask]
         signals = [self.feature_engineer.build_trend_signal(row.sku) for row in slow.itertuples()]
         return [signal for signal in signals if signal and signal.is_slow_mover]

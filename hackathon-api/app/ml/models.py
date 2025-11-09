@@ -15,6 +15,8 @@ class RecommendationType(str, Enum):
     TRENDING = "trending"
     SLOW_MOVER = "slow_mover"
     SEASONAL = "seasonal"
+    OPTIMIZATION = "optimization"
+    NEW_PRODUCT_MONITOR = "new_product_monitor"
 
 
 class RecommendationPriority(str, Enum):
