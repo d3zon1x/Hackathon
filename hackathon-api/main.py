@@ -22,6 +22,19 @@ async def lifespan(_: FastAPI):
     start_scheduler()
     yield
 
+# Add this at the top of your main.py file, after imports
+import logging
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+
+# Set specific loggers for debugging
+logging.getLogger("api.shopify").setLevel(logging.DEBUG)
+logging.getLogger("api.routes.shopify").setLevel(logging.DEBUG)
+
 
 app = FastAPI(lifespan=lifespan)
 

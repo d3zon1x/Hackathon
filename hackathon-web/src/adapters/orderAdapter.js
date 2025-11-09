@@ -1,3 +1,5 @@
+import { extractShopifyId } from '../utils/shopify';
+
 const parseAmount = (value) => {
   if (typeof value === 'number') return value;
   if (value == null) return 0;
@@ -25,8 +27,10 @@ export const adaptBackendOrder = (backendOrder = {}) => {
     backendOrder?.customer?.displayName ??
     backendOrder?.customer?.email ??
     backendOrder?.email;
+  const rawId = backendOrder.id ?? backendOrder.name;
   return {
-    id: backendOrder.id ?? backendOrder.name,
+    id: extractShopifyId(rawId) || rawId,
+    gid: backendOrder.id,
     orderNumber: backendOrder.name ?? backendOrder.id ?? 'N/A',
     customerName: customerName ?? 'Unknown customer',
     total: parseAmount(totalPrice?.amount ?? subtotalPrice?.amount ?? 0),
@@ -34,6 +38,7 @@ export const adaptBackendOrder = (backendOrder = {}) => {
     createdAt: backendOrder.createdAt ?? null,
     fulfillmentStatus: fulfillmentStatus ?? 'UNKNOWN',
     financialStatus: financialStatus ?? 'UNKNOWN',
+    shop: backendOrder.shop,
     raw: backendOrder,
   };
 };

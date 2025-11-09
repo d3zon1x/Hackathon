@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 
 const RefreshButton = ({ onRefresh, isRefreshing, label = 'Refresh', disabled = false }) => {
   const isDisabled = isRefreshing || disabled;
@@ -7,14 +7,11 @@ const RefreshButton = ({ onRefresh, isRefreshing, label = 'Refresh', disabled = 
     <button
       onClick={onRefresh}
       disabled={isDisabled}
-      className="group relative overflow-hidden px-4 py-2 rounded-xl border border-indigo-500/30 bg-white/5 text-indigo-200 hover:text-white hover:border-indigo-400 backdrop-blur-xl transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-medium hover:shadow-lg hover:shadow-indigo-900/40 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:shadow-none transition-all active:scale-95"
       title="Click to refresh data"
     >
-      <RotateCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-      <span className="text-sm font-medium">{isRefreshing ? 'Refreshing...' : label}</span>
-      <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-800 text-xs text-slate-200 px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition pointer-events-none whitespace-nowrap">
-        Manual refresh (WebSocket disabled)
-      </div>
+      <RefreshCw className={`h-4 w-4 transition-transform ${isRefreshing ? 'animate-spin' : ''}`} />
+      <span className="text-sm">{isRefreshing ? 'Refreshing...' : label}</span>
     </button>
   );
 };

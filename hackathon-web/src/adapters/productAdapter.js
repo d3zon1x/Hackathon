@@ -1,3 +1,5 @@
+import { extractShopifyId } from '../utils/shopify';
+
 const parseInventory = (product = {}) => {
   const inventory =
     product.totalInventory ??
@@ -36,13 +38,16 @@ export const adaptBackendProduct = (backendProduct = {}) => {
     price: backendProduct.selling_price ?? backendProduct.price,
   };
   const chosenVariant = primaryVariant ?? fallbackVariant;
+  const rawId = backendProduct.id ?? backendProduct.gid ?? backendProduct.sku ?? 'N/A';
   return {
-    id: backendProduct.id ?? backendProduct.gid ?? backendProduct.sku ?? 'N/A',
+    id: extractShopifyId(rawId) || rawId,
+    gid: backendProduct.id ?? backendProduct.gid,
     sku: chosenVariant?.sku ?? backendProduct.sku ?? 'N/A',
     name: backendProduct.title ?? backendProduct.name ?? 'Unnamed product',
     category: backendProduct.productType ?? backendProduct.category ?? 'Uncategorized',
     stock: parseInventory(backendProduct),
     price: parsePrice(chosenVariant ?? {}),
+    shop: backendProduct.shop,
     raw: backendProduct,
   };
 };

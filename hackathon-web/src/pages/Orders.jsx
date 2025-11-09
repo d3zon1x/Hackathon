@@ -1,10 +1,13 @@
 import { useState, useMemo } from 'react';
-import { RefreshCw, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
+import RefreshButton from '../components/RefreshButton';
+import Pagination from '../components/Pagination';
 import { useOrders } from '../hooks/api/useOrders';
 import { QUERY_KEYS } from '../constants';
+import { getOrderAdminUrl } from '../utils/shopify';
 
-const ITEMS_PER_PAGE = 10;
+const ITEMS_PER_PAGE = 15;
 
 const Orders = () => {
   const queryClient = useQueryClient();
@@ -90,8 +93,8 @@ const Orders = () => {
 
   // Pagination
   const totalPages = Math.ceil(totalOrders / ITEMS_PER_PAGE);
-  const hasNextPage = currentPage < totalPages;
-  const hasPrevPage = currentPage > 1;
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -122,18 +125,6 @@ const Orders = () => {
     setCurrentPage(1);
   };
 
-  const handleNextPage = () => {
-    if (hasNextPage) {
-      setCurrentPage(prev => prev + 1);
-    }
-  };
-
-  const handlePrevPage = () => {
-    if (hasPrevPage) {
-      setCurrentPage(prev => prev - 1);
-    }
-  };
-
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
@@ -161,21 +152,18 @@ const Orders = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-300 via-sky-200 to-pink-300 text-transparent bg-clip-text">Orders</h1>
           <p className="text-slate-400 mt-1">Manage and analyze your orders</p>
         </div>
-        <button
-          onClick={handleRefresh}
-          disabled={isLoading || isFetching || isRefreshing}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-medium hover:shadow-lg hover:shadow-indigo-900/40 disabled:opacity-50 transition-all active:scale-95"
-        >
-          <RefreshCw className={`h-4 w-4 transition-transform ${isLoading || isFetching || isRefreshing ? 'animate-spin' : ''}`} />
-          {isRefreshing ? 'Refreshing...' : 'Refresh'}
-        </button>
+        <RefreshButton
+          onRefresh={handleRefresh}
+          isRefreshing={isLoading || isFetching || isRefreshing}
+          disabled={isLoading || isFetching}
+        />
       </div>
 
       {/* Filters and Search */}
@@ -184,11 +172,11 @@ const Orders = () => {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
             <input
-              type="text"
+              type="search"
               placeholder="Search by order number, customer name, or ID..."
               value={searchTerm}
               onChange={(e) => handleSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-900/50 border border-indigo-500/20 text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full pl-10 pr-4 py-2 rounded-xl bg-white/5 border border-indigo-500/20 text-slate-200 placeholder-slate-400 focus:outline-none focus:border-indigo-500/40 focus:ring-2 focus:ring-indigo-500/10 transition"
             />
           </div>
         </div>
@@ -196,38 +184,40 @@ const Orders = () => {
         <select
           value={statusFilter}
           onChange={(e) => handleStatusChange(e.target.value)}
-          className="px-4 py-2 rounded-xl bg-slate-900/50 border border-indigo-500/20 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="px-4 py-2 rounded-xl bg-slate-800 border border-indigo-500/20 text-slate-200 focus:outline-none focus:border-indigo-500/40 focus:ring-2 focus:ring-indigo-500/10 transition cursor-pointer hover:border-indigo-500/40"
+          style={{ colorScheme: 'dark' }}
         >
-          <option value="all">All Status</option>
-          <option value="pending">Pending</option>
-          <option value="paid">Paid</option>
-          <option value="cancelled">Cancelled</option>
-          <option value="refunded">Refunded</option>
+          <option value="all" className="bg-slate-800 text-slate-200">All Status</option>
+          <option value="pending" className="bg-slate-800 text-slate-200">Pending</option>
+          <option value="paid" className="bg-slate-800 text-slate-200">Paid</option>
+          <option value="cancelled" className="bg-slate-800 text-slate-200">Cancelled</option>
+          <option value="refunded" className="bg-slate-800 text-slate-200">Refunded</option>
         </select>
 
         <select
           value={dateFilter}
           onChange={(e) => handleDateChange(e.target.value)}
-          className="px-4 py-2 rounded-xl bg-slate-900/50 border border-indigo-500/20 text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="px-4 py-2 rounded-xl bg-slate-800 border border-indigo-500/20 text-slate-200 focus:outline-none focus:border-indigo-500/40 focus:ring-2 focus:ring-indigo-500/10 transition cursor-pointer hover:border-indigo-500/40"
+          style={{ colorScheme: 'dark' }}
         >
-          <option value="all">All Time</option>
-          <option value="today">Today</option>
-          <option value="week">This Week</option>
-          <option value="month">This Month</option>
+          <option value="all" className="bg-slate-800 text-slate-200">All Time</option>
+          <option value="today" className="bg-slate-800 text-slate-200">Today</option>
+          <option value="week" className="bg-slate-800 text-slate-200">This Week</option>
+          <option value="month" className="bg-slate-800 text-slate-200">This Month</option>
         </select>
       </div>
 
       {/* Orders Table */}
-      <div className="border border-indigo-500/20 rounded-xl bg-slate-900/30 backdrop-blur-xl overflow-hidden">
+      <div className="border border-indigo-500/20 bg-indigo-500/10 backdrop-blur-xl p-6 rounded-xl shadow-lg shadow-indigo-900/10">
         {isLoading ? (
-          <div className="flex items-center justify-center h-64">
+          <div className="flex items-center justify-center py-20">
             <div className="text-center">
               <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-indigo-500 border-r-transparent"></div>
               <p className="text-slate-400 mt-4">Loading orders...</p>
             </div>
           </div>
         ) : isError ? (
-          <div className="flex items-center justify-center h-64">
+          <div className="flex items-center justify-center py-20">
             <div className="text-center">
               <p className="text-rose-400 text-lg">Failed to load orders</p>
               <p className="text-slate-500 text-sm mt-1">Please try refreshing the page</p>
@@ -239,121 +229,76 @@ const Orders = () => {
               </button>
             </div>
           </div>
-        ) : filteredOrders.length === 0 ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <p className="text-slate-400 text-lg">No orders found</p>
-              <p className="text-slate-500 text-sm mt-1">
-                {searchTerm || statusFilter !== 'all'
-                  ? 'Try adjusting your filters'
-                  : 'Orders will appear here once you have data'}
-              </p>
-            </div>
-          </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-slate-300">
-              <thead className="border-b border-indigo-500/20 bg-slate-900/50">
-                <tr>
-                  <th className="px-6 py-3 text-left font-semibold text-slate-200">Order Number</th>
-                  <th className="px-6 py-3 text-left font-semibold text-slate-200">Customer</th>
-                  <th className="px-6 py-3 text-left font-semibold text-slate-200">Created At</th>
-                  <th className="px-6 py-3 text-left font-semibold text-slate-200">Amount</th>
-                  <th className="px-6 py-3 text-left font-semibold text-slate-200">Fulfillment</th>
-                  <th className="px-6 py-3 text-left font-semibold text-slate-200">Payment</th>
+          <div className="mt-6 overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-indigo-500/20">
+                  <th className="px-4 py-3 text-sm font-medium text-slate-400">Order ID</th>
+                  <th className="px-4 py-3 text-sm font-medium text-slate-400">Order Number</th>
+                  <th className="px-4 py-3 text-sm font-medium text-slate-400">Customer</th>
+                  <th className="px-4 py-3 text-sm font-medium text-slate-400">Created At</th>
+                  <th className="px-4 py-3 text-sm font-medium text-slate-400">Amount</th>
+                  <th className="px-4 py-3 text-sm font-medium text-slate-400">Fulfillment</th>
+                  <th className="px-4 py-3 text-sm font-medium text-slate-400">Payment</th>
+                  <th className="px-4 py-3 text-sm font-medium text-slate-400">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-indigo-500/10">
+              <tbody>
                 {filteredOrders.map((order) => (
-                  <tr key={order.id} className="hover:bg-slate-900/50 transition">
-                    <td className="px-6 py-4 font-medium text-indigo-300">{order.orderNumber}</td>
-                    <td className="px-6 py-4">{order.customerName}</td>
-                    <td className="px-6 py-4 text-slate-400">{formatDate(order.createdAt)}</td>
-                    <td className="px-6 py-4 font-medium">
+                  <tr key={order.id} className="border-b border-indigo-500/20">
+                    <td className="px-4 py-3 font-mono text-indigo-300">{order.id || '—'}</td>
+                    <td className="px-4 py-3 font-medium text-slate-200">{order.orderNumber}</td>
+                    <td className="px-4 py-3 text-slate-200">{order.customerName}</td>
+                    <td className="px-4 py-3 text-slate-400">{formatDate(order.createdAt)}</td>
+                    <td className="px-4 py-3 font-medium text-slate-200">
                       {order.total.toFixed(2)} {order.currency}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-3">
                       <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(order.fulfillmentStatus)}`}>
                         {order.fulfillmentStatus}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 py-3">
                       <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(order.financialStatus)}`}>
                         {order.financialStatus}
                       </span>
                     </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => window.open(getOrderAdminUrl(order), '_blank')}
+                        className="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 hover:border-indigo-500/50 transition-colors"
+                        title={`Open order ${order.id} in Shopify`}
+                      >
+                        Open in Shopify
+                      </button>
+                    </td>
                   </tr>
                 ))}
+                {!filteredOrders.length && !isLoading && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-6 text-center text-slate-400">
+                      No orders found. {searchTerm || statusFilter !== 'all' ? 'Try adjusting your filters.' : 'Orders will appear here once you have data.'}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
         )}
       </div>
 
-      {/* Pagination */}
-      {!isLoading && filteredOrders.length > 0 && (
-        <div className="flex items-center justify-between">
-          <div className="text-sm text-slate-400">
-            Showing <span className="font-medium text-slate-300">{filteredOrders.length}</span> of{' '}
-            <span className="font-medium text-slate-300">{totalOrders}</span> orders
-            {totalPages > 1 && (
-              <span className="ml-2">
-                (Page {currentPage} of {totalPages})
-              </span>
-            )}
-          </div>
-
-          {totalPages > 1 && (
-            <div className="flex gap-2">
-              <button
-                onClick={handlePrevPage}
-                disabled={!hasPrevPage}
-                className="flex items-center gap-1 px-4 py-2 rounded-lg bg-slate-900/50 border border-indigo-500/20 text-slate-200 hover:bg-slate-800/50 disabled:opacity-50 disabled:cursor-not-allowed transition"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                Previous
-              </button>
-
-              <div className="flex items-center gap-1">
-                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                  let pageNum;
-                  if (totalPages <= 5) {
-                    pageNum = i + 1;
-                  } else if (currentPage <= 3) {
-                    pageNum = i + 1;
-                  } else if (currentPage >= totalPages - 2) {
-                    pageNum = totalPages - 4 + i;
-                  } else {
-                    pageNum = currentPage - 2 + i;
-                  }
-
-                  return (
-                    <button
-                      key={pageNum}
-                      onClick={() => setCurrentPage(pageNum)}
-                      className={`px-3 py-2 rounded-lg transition ${
-                        currentPage === pageNum
-                          ? 'bg-indigo-500 text-white'
-                          : 'bg-slate-900/50 border border-indigo-500/20 text-slate-200 hover:bg-slate-800/50'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                onClick={handleNextPage}
-                disabled={!hasNextPage}
-                className="flex items-center gap-1 px-4 py-2 rounded-lg bg-slate-900/50 border border-indigo-500/20 text-slate-200 hover:bg-slate-800/50 disabled:opacity-50 disabled:cursor-not-allowed transition"
-              >
-                Next
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </div>
+      {/* Pagination Bottom */}
+      {!isLoading && totalOrders > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalOrders}
+          startIndex={startIndex}
+          endIndex={endIndex}
+          onPageChange={setCurrentPage}
+          itemName="orders"
+        />
       )}
     </div>
   );

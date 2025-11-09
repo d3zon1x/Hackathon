@@ -103,11 +103,10 @@ const MLSuggestions = () => {
            type="button"
            onClick={handleGenerateRecommendations}
            disabled={isGenerating}
-           className="group relative overflow-hidden px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-semibold shadow-lg shadow-indigo-900/40 flex items-center gap-2 disabled:opacity-50"
+           className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 text-white font-medium hover:shadow-lg hover:shadow-indigo-900/40 hover:scale-105 disabled:opacity-50 transition-all active:scale-95"
          >
            <RefreshCw className={`h-4 w-4 ${isGenerating ? 'animate-spin' : ''}`} />
-           <span>{isGenerating ? 'Analyzing...' : 'Generate New'}</span>
-           <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-indigo-500 to-purple-500 opacity-0 group-hover:opacity-100 transition" />
+           <span>{isGenerating ? 'Generating...' : 'Generate Suggestions'}</span>
          </button>
        </div>
 
@@ -223,16 +222,8 @@ const MLSuggestions = () => {
              );
            })
          ) : (
-           <div className="text-center py-12 space-y-4">
-             <div className="text-slate-400">No recommendations available</div>
-             <button
-               type="button"
-               onClick={handleGenerateRecommendations}
-               className="text-indigo-300 hover:text-indigo-200 underline"
-               disabled={isGenerating}
-             >
-               Generate recommendations now
-             </button>
+           <div className="text-center py-12">
+             <div className="text-slate-400">No recommendations available. Click "Generate Suggestions" to create new recommendations.</div>
            </div>
          )}
        </div>
