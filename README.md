@@ -1,4 +1,4 @@
-# 🎯 AI Inventory Intelligence Platform
+# 🎯 CommerceHub
 
 > Transforming inventory chaos into data-driven decisions with machine learning
 
@@ -63,7 +63,6 @@ The system **learns from your decisions**:
 - **One-click sync** - Connect your store in seconds
 - **Real-time updates** - No manual data entry
 - **Direct actions** - View products in Shopify admin directly
-- **Webhook support** - Automatic updates on inventory changes
 
 ---
 
@@ -76,20 +75,12 @@ Simple one-time setup with Shopify API credentials.
 Machine learning engine processes:
 - Sales history
 - Inventory levels
-- Seasonal patterns
-- Market trends
 
 ### 3️⃣ Get Smart Recommendations
 Receive prioritized suggestions with:
 - **Confidence scores** (65-95% accuracy)
 - **Clear reasoning** ("Will run out in 5 days at current sales rate")
 - **Suggested quantities** (based on forecasts)
-- **Alternative strategies** (if you disagree)
-
-### 4️⃣ Take Action
-- Accept → Auto-generate purchase order
-- Dismiss → AI learns and suggests alternatives
-- View in Shopify → Make changes directly
 
 ---
 
