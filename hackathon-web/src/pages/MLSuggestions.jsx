@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { AlertTriangle, Calendar, Package, RefreshCw, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Calendar, Package, TrendingUp } from 'lucide-react';
 import {
   useActionRecommendation,
   useGenerateRecommendations,
@@ -7,6 +7,7 @@ import {
 } from '../hooks/api/useRecommendations';
 import { useLoading } from '../context/LoadingContext';
 import { STATUS_COLORS } from '../constants';
+import RefreshButton from '../components/RefreshButton';
 
 const iconByType = {
   urgent_restock: <AlertTriangle className="h-5 w-5" />,
@@ -152,16 +153,12 @@ const MLSuggestions = () => {
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={handleGenerateRecommendations}
+        <RefreshButton
+          onRefresh={handleGenerateRecommendations}
+          isRefreshing={isGenerating}
+          label="Generate New"
           disabled={isGenerating}
-          className="group relative overflow-hidden px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-semibold shadow-lg shadow-indigo-900/40 flex items-center gap-2 disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${isGenerating ? 'animate-spin' : ''}`} />
-          <span>{isGenerating ? 'Analyzing...' : 'Generate New'}</span>
-          <div className="absolute inset-0 bg-gradient-to-r from-pink-500 via-indigo-500 to-purple-500 opacity-0 group-hover:opacity-100 transition" />
-        </button>
+        />
       </div>
 
        <div className="flex flex-wrap gap-2">
@@ -278,14 +275,7 @@ const MLSuggestions = () => {
          ) : (
            <div className="text-center py-12 space-y-4">
              <div className="text-slate-400">No recommendations available</div>
-             <button
-               type="button"
-               onClick={handleGenerateRecommendations}
-               className="text-indigo-300 hover:text-indigo-200 underline"
-               disabled={isGenerating}
-             >
-               Generate recommendations now
-             </button>
+             <div className="text-sm text-slate-500">Click the "Generate New" button above to create AI-powered recommendations</div>
            </div>
          )}
        </div>
