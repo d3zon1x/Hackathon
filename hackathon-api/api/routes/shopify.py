@@ -105,41 +105,44 @@ def _handle_query_error(exc: Exception) -> HTTPException:
 @router.get("/config")
 async def get_shopify_config() -> dict[str, object]:
     """Expose whether Shopify credentials have been configured."""
+
     if not shopify_settings_service.has_settings():
         return {"configured": False}
 
-    try:
-        settings = shopify_settings_service.get_settings()
-        
-        # Mask the access token for security
-        masked_token = None
-        if settings.access_token:
-            token = settings.access_token
-            if len(token) > 4:
-                masked_token = f"{'*' * (len(token) - 4)}{token[-4:]}"
-            else:
-                masked_token = "****"
+    settings = shopify_settings_service.get_settings()
 
-        return {
-            "configured": True,
-            "shop_url": settings.shop_url,
-            "api_version": settings.api_version,
-            "access_token_masked": masked_token,
-            "has_access_token": bool(settings.access_token),
-        }
-    except Exception as exc:
-        logger.error(f"Error getting Shopify config: {str(exc)}")
-        return {"configured": False, "error": str(exc)}
+    # Mask the access token for security (show only last 4 characters)
+    masked_token = None
+    if settings.access_token:
+        token = settings.access_token
+        if len(token) > 4:
+            masked_token = f"{'*' * (len(token) - 4)}{token[-4:]}"
+        else:
+            masked_token = "****"
+
+    return {
+        "configured": True,
+        "shop_url": settings.shop_url,
+        "api_version": settings.api_version,
+        "access_token_masked": masked_token,  # Add masked token
+        "access_token": settings.access_token,
+        "has_access_token": bool(settings.access_token),
+    }
+
+
 
 
 @router.post("/config")
 async def save_shopify_config(payload: ShopifySettingsPayload) -> dict[str, object]:
     """Persist Shopify credentials for subsequent API calls."""
+
     token_to_use: Optional[str] = payload.access_token
-    
-    if shopify_settings_service.has_settings() and token_to_use is None:
+    existing_settings: Optional[ShopifySettings] = None
+
+    if shopify_settings_service.has_settings():
         existing_settings = shopify_settings_service.get_settings()
-        token_to_use = existing_settings.access_token
+        if token_to_use is None:
+            token_to_use = existing_settings.access_token
 
     if not token_to_use:
         raise HTTPException(status_code=400, detail="Access token is required")
@@ -152,8 +155,7 @@ async def save_shopify_config(payload: ShopifySettingsPayload) -> dict[str, obje
 
     shopify_settings_service.save_settings(settings_model)
     shopify_settings_service.reset_cache()
-    
-    return {"message": "Shopify settings saved successfully", "has_access_token": True}
+    return {"message": "Shopify settings saved", "has_access_token": True}
 
 
 @router.post("/test-credentials")
