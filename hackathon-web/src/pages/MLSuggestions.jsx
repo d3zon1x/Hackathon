@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { AlertTriangle, Calendar, Package, RefreshCw, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Calendar, Package, RefreshCw, TrendingUp, ExternalLink } from 'lucide-react';
 import {
   useActionRecommendation,
   useGenerateRecommendations,
@@ -7,6 +7,7 @@ import {
 } from '../hooks/api/useRecommendations';
 import { useLoading } from '../context/LoadingContext';
 import { STATUS_COLORS } from '../constants';
+import { openShopifyProduct } from '../utils/shopify';
 
 const iconByType = {
   urgent_restock: <AlertTriangle className="h-5 w-5" />,
@@ -256,11 +257,12 @@ const MLSuggestions = () => {
                    <div className="flex flex-col sm:flex-row gap-2">
                      <button
                        type="button"
-                       onClick={() => handleAction(rec.id, 'actioned')}
-                       disabled={isActing}
-                       className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 text-sm font-medium transition disabled:opacity-50"
+                       onClick={() => openShopifyProduct({ id: rec.sku, gid: rec.sku, sku: rec.sku })}
+                       className="px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 text-sm font-medium transition flex items-center gap-1.5 justify-center"
+                       title="View product in Shopify admin"
                      >
-                       Action
+                       <ExternalLink className="h-3.5 w-3.5" />
+                       <span>View in Shopify</span>
                      </button>
                      <button
                        type="button"
