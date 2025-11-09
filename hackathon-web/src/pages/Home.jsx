@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {Link, useNavigate} from 'react-router-dom';
 import {getToken} from '../api/auth';
-import Logo from '../assets/Logo.svg';
+import Logo from '../assets/logo.svg';
 import LogoReact from '../assets/tech/ReactIcon.svg';
 import LogoVite from '../assets/tech/ViteIcon.svg';
 import LogoTailwind from '../assets/tech/TailwindIcon.svg';
