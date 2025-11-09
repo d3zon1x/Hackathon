@@ -1,16 +1,19 @@
 """Demand forecasting helpers leveraging classical time-series models."""
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 import numpy as np
 import pandas as pd
 from statsmodels.tsa.arima.model import ARIMA
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
 from sqlalchemy.orm import Session
 
 from app.ml.feature_engineering import FeatureEngineer
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -30,9 +33,9 @@ class DemandForecaster:
     def __init__(self, db: Session, feature_engineer: FeatureEngineer):
         self.db = db
         self.feature_engineer = feature_engineer
-        self.models: Dict[str, ARIMA] = {}
+        self.models: Dict[str, Any] = {}
 
-    def train_model(self, sku: str, historical_sales: pd.Series) -> Optional[ARIMA]:
+    def train_model(self, sku: str, historical_sales: pd.Series) -> Optional[Any]:
         """Fit a simple ARIMA model, falling back gracefully when data is sparse."""
         if historical_sales.empty or len(historical_sales) < 14:
             return None
@@ -45,22 +48,62 @@ class DemandForecaster:
             return None
 
     def predict_demand(self, sku: str, horizon_days: int = 30) -> ForecastResult:
-        """Forecast average daily demand for the requested horizon."""
+        """Forecast average daily demand with multiple fallback methods."""
         series = self._load_series(sku)
+
+        # Initialize variables
+        mean_forecast: Optional[pd.Series] = None
+        lower: Optional[pd.Series] = None
+        upper: Optional[pd.Series] = None
+
+        # Try ARIMA first
         model = self.models.get(sku) or self.train_model(sku, series)
 
         if model:
-            forecast = model.get_forecast(steps=horizon_days)
-            mean_forecast = forecast.predicted_mean
-            lower, upper = forecast.conf_int(alpha=0.32).T  # ~68% interval for practical use
-        else:
-            mean_forecast = pd.Series([series.mean()] * horizon_days)
+            try:
+                forecast = model.get_forecast(steps=horizon_days)
+                mean_forecast = forecast.predicted_mean
+                lower, upper = forecast.conf_int(alpha=0.32).T  # ~68% interval
+                logger.debug(f"ARIMA forecast successful for SKU {sku}")
+            except Exception as e:
+                logger.warning(f"ARIMA forecast failed for SKU {sku}: {e}, trying exponential smoothing")
+                model = None
+
+        # Fallback to exponential smoothing
+        if not model and len(series) >= 7:
+            try:
+                exp_model = ExponentialSmoothing(
+                    series,
+                    trend='add' if len(series) >= 14 else None,
+                    seasonal=None,
+                    initialization_method="estimated"
+                ).fit()
+                mean_forecast = exp_model.forecast(steps=horizon_days)
+                # Estimate confidence interval
+                std = series.std()
+                lower = mean_forecast - 1.0 * std
+                upper = mean_forecast + 1.0 * std
+                logger.debug(f"Exponential smoothing successful for SKU {sku}")
+            except Exception as e:
+                logger.warning(f"Exponential smoothing failed for SKU {sku}: {e}, using simple average")
+
+        # Final fallback to simple average
+        if mean_forecast is None or lower is None or upper is None:
+            avg = series.mean() if not series.empty else 0.0
+            mean_forecast = pd.Series([avg] * horizon_days)
             lower = mean_forecast * 0.7
             upper = mean_forecast * 1.3
+            logger.debug(f"Using simple average forecast for SKU {sku}")
 
         daily_demand = float(np.clip(mean_forecast.mean(), a_min=0.0, a_max=None))
-        interval = (float(lower.min()), float(upper.max()))
-        return ForecastResult(sku=sku, horizon_days=horizon_days, daily_demand=daily_demand, series=series, confidence_interval=interval)
+        interval = (max(0.0, float(lower.min())), float(upper.max()))
+        return ForecastResult(
+            sku=sku,
+            horizon_days=horizon_days,
+            daily_demand=daily_demand,
+            series=series,
+            confidence_interval=interval
+        )
 
     def detect_seasonality(self, sku: str) -> Optional[Dict[str, float]]:
         """Rudimentary seasonal signal detection using year-over-year comparisons."""

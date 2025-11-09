@@ -1,7 +1,8 @@
 """REST endpoints exposing the recommendation engine."""
 from __future__ import annotations
 
-from typing import Generator, List, Optional
+import time
+from typing import Any, Dict, Generator, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel
@@ -14,6 +15,15 @@ from db.database import SessionLocal
 from models.recommendation import RecommendationRecord
 
 router = APIRouter(prefix="/api/v1/recommendations", tags=["recommendations"])
+
+# Global status tracking for recommendation generation
+generation_status: Dict[str, Any] = {
+    "is_running": False,
+    "last_run": None,
+    "last_run_duration": None,
+    "last_run_count": 0,
+    "error": None
+}
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -30,6 +40,19 @@ class RecommendationAction(BaseModel):
     supplier: Optional[str] = None
     expected_delivery: Optional[str] = None
     notes: Optional[str] = None
+
+
+class GenerationStatusResponse(BaseModel):
+    is_running: bool
+    last_run: Optional[float] = None
+    last_run_duration: Optional[float] = None
+    last_run_count: int = 0
+    error: Optional[str] = None
+
+
+class GenerateResponse(BaseModel):
+    message: str
+    status: str
 
 
 @router.get("/", response_model=List[Recommendation])
@@ -50,10 +73,42 @@ async def get_recommendations(
     return [record.to_domain() for record in results]
 
 
-@router.post("/generate", status_code=status.HTTP_202_ACCEPTED)
-async def generate_recommendations_now(background_tasks: BackgroundTasks) -> dict[str, str]:
-    background_tasks.add_task(run_recommendation_engine)
-    return {"message": "Recommendation analysis started"}
+@router.get("/status", response_model=GenerationStatusResponse)
+async def get_generation_status() -> Dict[str, Any]:
+    """Get the current status of recommendation generation."""
+    return generation_status
+
+
+@router.post("/generate", status_code=status.HTTP_202_ACCEPTED, response_model=GenerateResponse)
+async def generate_recommendations_now(background_tasks: BackgroundTasks) -> Dict[str, str]:
+    """Trigger recommendation generation in the background."""
+    if generation_status["is_running"]:
+        return {
+            "message": "Recommendation generation is already in progress",
+            "status": "running"
+        }
+
+    async def run_with_tracking():
+        generation_status["is_running"] = True
+        generation_status["error"] = None
+        start_time = time.time()
+
+        try:
+            count = run_recommendation_engine()
+            duration = time.time() - start_time
+            generation_status["last_run"] = time.time()
+            generation_status["last_run_duration"] = duration
+            generation_status["last_run_count"] = count
+        except Exception as e:
+            generation_status["error"] = str(e)
+        finally:
+            generation_status["is_running"] = False
+
+    background_tasks.add_task(run_with_tracking)
+    return {
+        "message": "Recommendation analysis started",
+        "status": "started"
+    }
 
 
 @router.post("/{recommendation_id}/action")

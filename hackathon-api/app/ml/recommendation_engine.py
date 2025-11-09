@@ -1,7 +1,8 @@
 """Core orchestration for generating inventory recommendations."""
 from __future__ import annotations
 
-from typing import Iterable, List, Optional
+import logging
+from typing import List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,6 +12,8 @@ from app.ml.feature_engineering import FeatureEngineer
 from app.ml.forecasting import DemandForecaster
 from app.ml.models import Recommendation, RecommendationPriority, RecommendationType, StockMetrics, TrendSignal
 from models.catalog import Product
+
+logger = logging.getLogger(__name__)
 
 
 class RecommendationEngine:
@@ -26,38 +29,71 @@ class RecommendationEngine:
     # Public API
     # ------------------------------------------------------------------
     def generate_recommendations(self) -> List[Recommendation]:
-        trending_signals = {signal.sku: signal for signal in self.trend_detector.detect_trending_products()}
-        slow_signals = {signal.sku: signal for signal in self.trend_detector.detect_slow_movers()}
+        """Generate recommendations with improved error handling and logging."""
+        logger.info("Starting recommendation generation...")
+
+        # Detect trends and slow movers
+        try:
+            trending_signals = {signal.sku: signal for signal in self.trend_detector.detect_trending_products()}
+            logger.info(f"Detected {len(trending_signals)} trending products")
+        except Exception as e:
+            logger.error(f"Error detecting trending products: {e}")
+            trending_signals = {}
+
+        try:
+            slow_signals = {signal.sku: signal for signal in self.trend_detector.detect_slow_movers()}
+            logger.info(f"Detected {len(slow_signals)} slow moving products")
+        except Exception as e:
+            logger.error(f"Error detecting slow movers: {e}")
+            slow_signals = {}
 
         recommendations: List[Recommendation] = []
-        for product in self._iter_products():
-            metrics = self.feature_engineer.calculate_stock_metrics(product.sku)
-            if not metrics:
+        products = list(self._iter_products())
+        total_products = len(products)
+        logger.info(f"Processing {total_products} products...")
+
+        for idx, product in enumerate(products, 1):
+            if idx % 10 == 0:
+                logger.info(f"Processed {idx}/{total_products} products...")
+
+            try:
+                metrics = self.feature_engineer.calculate_stock_metrics(product.sku)
+                if not metrics:
+                    continue
+
+                # Check for restock needs
+                rec = self.check_restock_need(metrics)
+                if rec:
+                    recommendations.append(rec)
+
+                # Check for trending products
+                rec = self.check_trending(metrics, trending_signals.get(product.sku))
+                if rec:
+                    recommendations.append(rec)
+
+                # Check for slow movers
+                rec = self.check_slow_mover(metrics, slow_signals.get(product.sku))
+                if rec:
+                    recommendations.append(rec)
+
+                # Check for seasonal patterns
+                rec = self.check_seasonal_forecast(metrics)
+                if rec:
+                    recommendations.append(rec)
+            except Exception as e:
+                logger.error(f"Error processing product {product.sku}: {e}")
                 continue
 
-            rec = self.check_restock_need(metrics)
-            if rec:
-                recommendations.append(rec)
-
-            rec = self.check_trending(metrics, trending_signals.get(product.sku))
-            if rec:
-                recommendations.append(rec)
-
-            rec = self.check_slow_mover(metrics, slow_signals.get(product.sku))
-            if rec:
-                recommendations.append(rec)
-
-            rec = self.check_seasonal_forecast(metrics)
-            if rec:
-                recommendations.append(rec)
-
+        # Sort by priority and confidence
         recommendations.sort(key=lambda rec: (self._priority_bucket(rec.priority), rec.confidence), reverse=True)
+        logger.info(f"Generated {len(recommendations)} recommendations")
         return recommendations
 
     # ------------------------------------------------------------------
     # Rule evaluation helpers
     # ------------------------------------------------------------------
     def check_restock_need(self, metrics: StockMetrics) -> Optional[Recommendation]:
+        """Enhanced restock check with improved confidence calculation."""
         forecast = self.forecaster.predict_demand(metrics.sku, horizon_days=14)
         avg_daily_sales = max(metrics.avg_daily_sales_30d, forecast.daily_demand)
         if not avg_daily_sales:
@@ -75,9 +111,22 @@ class RecommendationEngine:
             f"Current stock {metrics.current_stock} units, average daily sales {avg_daily_sales:.2f}. "
             f"Lead time {metrics.lead_time_days} days with safety stock {metrics.safety_stock}."
         )
+
+        # Improved confidence calculation
         lower, upper = forecast.confidence_interval
         span = max(upper - lower, 0.0)
-        confidence = max(0.6, min(0.95, 1.0 - span / max(upper, 1.0)))
+        forecast_uncertainty = span / max(upper, 1.0) if upper > 0 else 0.5
+
+        # Factor in data availability and consistency
+        data_quality = min(1.0, len(forecast.series) / 90.0)  # More data = higher confidence
+        sales_consistency = 1.0 - min(0.5, metrics.avg_daily_sales_30d / max(avg_daily_sales, 1e-3) - 1.0)
+
+        # Combined confidence score
+        confidence = max(0.5, min(0.98,
+            (1.0 - forecast_uncertainty * 0.4) *
+            (data_quality * 0.3 + 0.7) *
+            (sales_consistency * 0.3 + 0.7)
+        ))
 
         return Recommendation(
             type=RecommendationType.URGENT_RESTOCK,
@@ -141,7 +190,7 @@ class RecommendationEngine:
         if not seasonality or seasonality["seasonal_lift"] <= 0.5:
             return None
         lift = seasonality["seasonal_lift"]
-        recommended_stock = int(max(metrics.current_stock, metrics.avg_daily_sales_30d * (1 + lift) * 30))
+        recommended_stock = int(max(float(metrics.current_stock), metrics.avg_daily_sales_30d * (1 + lift) * 30))
         additional = max(recommended_stock - metrics.current_stock, 0)
         if additional <= 0:
             return None
