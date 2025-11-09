@@ -133,25 +133,23 @@ const DashboardLayout = ({ children }) => {
                         {/* Footer */}
                         <div className="p-4 border-t border-indigo-500/20">
                             {isAuthed ? (
-                                <div className="space-y-3">
-                                    <div className="flex items-center gap-2 p-2 rounded-xl hover:bg-indigo-500/10 transition">
-                                        <div className="h-8 w-8 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-900/40">
-                                            <User className="h-4 w-4 text-white" />
-                                        </div>
-                                        <div className="flex-1">
-                                            <p className="text-sm font-medium text-slate-200">{userName || 'User'}</p>
-                                            {userEmail && <p className="text-xs text-slate-400">{userEmail}</p>}
-                                        </div>
+                                <div className="flex items-center gap-2 p-2 rounded-xl hover:bg-indigo-500/10 transition">
+                                    <div className="h-8 w-8 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-900/40">
+                                        <User className="h-4 w-4 text-white" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-medium text-slate-200 truncate">{userName || 'User'}</p>
+                                        {userEmail && <p className="text-xs text-slate-400 truncate">{userEmail}</p>}
                                     </div>
                                     <button
                                         onClick={() => {
                                             logout();
                                             navigate('/');
                                         }}
-                                        className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-slate-200 hover:bg-rose-500/10 hover:text-rose-200 transition-colors text-sm font-medium"
+                                        className="p-2 rounded-lg text-slate-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors"
+                                        title="Logout"
                                     >
                                         <LogOut className="h-4 w-4" />
-                                        Logout
                                     </button>
                                 </div>
                             ) : (

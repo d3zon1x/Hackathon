@@ -1,124 +1,62 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import RefreshButton from '../components/RefreshButton';
 import RevenueTrendChart from '../components/charts/RevenueTrendChart';
-import OrderStatusChart from '../components/charts/OrderStatusChart';
-import { useOrders } from '../hooks/api/useOrders';
-import { useSalesAnalytics } from '../hooks/api/useAnalytics';
-import { features } from '../config/features';
+import InventoryStockChart from '../components/charts/InventoryStockChart';
+import { useDashboardStats } from '../hooks/api/useDashboard';
 import { useLoading } from '../context/LoadingContext';
-import { QUERY_KEYS } from '../constants';
-import orderService from '../api/services/orderService';
-import { formatCurrency, formatDate, formatDateTime, formatStatus } from '../utils/formatters';
+import { QUERY_KEYS, ROUTES } from '../constants';
+import { formatCurrency, formatDate, formatDateTime } from '../utils/formatters';
 
 const DEFAULT_STATS = {
-    revenue: 45231,
-    orders: 1254,
-    products: 342,
-    customers: 1842,
+    revenue: 0,
+    orders: 0,
+    products: 0,
+    customers: 0,
 };
 
 const Dashboard = () => {
     const queryClient = useQueryClient();
     const { setIsGlobalLoading, setLoadingMessage } = useLoading();
-    const [stats, setStats] = useState(DEFAULT_STATS);
-    const [recentOrders, setRecentOrders] = useState([]);
-    const [isSyncing, setIsSyncing] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
 
-    const shouldUseBackendOrders = features.useBackendOrders;
-    const shouldUseBackendAnalytics = features.useBackendAnalytics;
-
     const {
-        data: ordersData,
-        isLoading: ordersLoading,
-        isError: ordersError,
-        error: ordersErrorDetail,
-    } = useOrders(shouldUseBackendOrders ? { limit: 10 } : {}, { enabled: shouldUseBackendOrders });
+        data: dashboardData,
+        isLoading,
+        isError,
+        error: errorDetail,
+    } = useDashboardStats();
 
-    const {
-        data: salesAnalytics,
-        isLoading: analyticsLoading,
-        isError: analyticsError,
-        error: analyticsErrorDetail,
-    } = useSalesAnalytics(30, { enabled: shouldUseBackendAnalytics });
+    const stats = dashboardData || DEFAULT_STATS;
+    const recentOrders = dashboardData?.recentOrders || [];
+    const inventoryItems = dashboardData?.inventoryItems || [];
 
-    const ordersErrorMessage = useMemo(() => {
-        if (!ordersError) return null;
+    const errorMessage = useMemo(() => {
+        if (!isError) return null;
         return (
-            ordersErrorDetail?.message ||
-            ordersErrorDetail?.response?.data?.detail ||
-            'Failed to load orders from the backend'
+            errorDetail?.message ||
+            errorDetail?.response?.data?.detail ||
+            'Failed to load dashboard data from Shopify'
         );
-    }, [ordersError, ordersErrorDetail]);
-
-    const analyticsErrorMessage = useMemo(() => {
-        if (!analyticsError) return null;
-        return (
-            analyticsErrorDetail?.message ||
-            analyticsErrorDetail?.response?.data?.detail ||
-            'Failed to load analytics from the backend'
-        );
-    }, [analyticsError, analyticsErrorDetail]);
+    }, [isError, errorDetail]);
 
     useEffect(() => {
-        const loading = ordersLoading || analyticsLoading;
-        setIsSyncing(loading);
-        setIsGlobalLoading(loading);
-        if (loading) {
+        setIsGlobalLoading(isLoading);
+        if (isLoading) {
             setLoadingMessage(isRefreshing ? 'Refreshing dashboard data...' : 'Loading dashboard data...');
         }
-    }, [ordersLoading, analyticsLoading, isRefreshing, setIsGlobalLoading, setLoadingMessage]);
+    }, [isLoading, isRefreshing, setIsGlobalLoading, setLoadingMessage]);
 
     useEffect(() => () => setIsGlobalLoading(false), [setIsGlobalLoading]);
-
-    useEffect(() => {
-        if (!shouldUseBackendOrders) {
-            setRecentOrders([]);
-            return;
-        }
-        if (ordersData?.orders?.length) {
-            setRecentOrders(ordersData.orders.slice(0, 5));
-            setStats((prev) => ({
-                ...prev,
-                orders: ordersData.total ?? ordersData.orders.length,
-            }));
-        }
-    }, [ordersData, shouldUseBackendOrders]);
-
-    useEffect(() => {
-        if (!shouldUseBackendAnalytics) {
-            setStats((prev) => ({
-                ...prev,
-                revenue: DEFAULT_STATS.revenue,
-                orders: DEFAULT_STATS.orders,
-            }));
-            return;
-        }
-        if (salesAnalytics) {
-            setStats((prev) => ({
-                ...prev,
-                revenue: salesAnalytics.totalRevenue || prev.revenue,
-                orders: salesAnalytics.orderCount ?? prev.orders,
-            }));
-        }
-    }, [salesAnalytics, shouldUseBackendAnalytics]);
 
     const handleRefresh = async () => {
         setIsRefreshing(true);
         setLoadingMessage('Refreshing dashboard data...');
         setIsGlobalLoading(true);
         try {
-            try {
-                await orderService.syncOrders();
-            } catch (syncError) {
-                // eslint-disable-next-line no-console
-                console.error('Failed to sync orders', syncError);
-            }
-                await Promise.all([
-                    queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.ORDERS] }),
-                    queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.ANALYTICS] }),
-                ]);
+            await queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.ANALYTICS, 'dashboard'] });
         } finally {
             setTimeout(() => {
                 setIsRefreshing(false);
@@ -127,51 +65,58 @@ const Dashboard = () => {
         }
     };
 
-    const canRefresh = shouldUseBackendOrders || shouldUseBackendAnalytics;
-    const fallbackOrderDate = formatDate(new Date().toISOString());
-    const refreshMessage = canRefresh
-        ? 'Data syncs on refresh (Real-time updates coming soon)'
-        : 'Manual refresh unavailable (backend disabled)';
-    const lastOrdersSyncedAt = ordersData?.syncedAt ?? null;
+    const getStatusColor = (status) => {
+        const statusLower = (status || '').toLowerCase();
+        if (statusLower.includes('fulfilled') || statusLower.includes('paid') || statusLower.includes('completed')) {
+            return 'bg-green-500/10 text-green-200 border border-green-500/20';
+        }
+        if (statusLower.includes('pending') || statusLower.includes('unfulfilled')) {
+            return 'bg-yellow-500/10 text-yellow-200 border border-yellow-500/20';
+        }
+        if (statusLower.includes('cancelled') || statusLower.includes('refunded')) {
+            return 'bg-rose-500/10 text-rose-200 border border-rose-500/20';
+        }
+        return 'bg-slate-500/10 text-slate-200 border border-slate-500/20';
+    };
+
+    const formatOrderDate = (dateString) => {
+        if (!dateString) return 'N/A';
+        const date = new Date(dateString);
+        return new Intl.DateTimeFormat('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+        }).format(date);
+    };
 
     return (
-        <div className="p-6 space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="h-full overflow-hidden flex flex-col p-6">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-300 via-sky-200 to-pink-300 text-transparent bg-clip-text">Dashboard</h1>
-                    <p className="text-sm text-slate-400 mt-1">Monitor your app performance and activity</p>
+                    <p className="text-sm text-slate-400 mt-1">Monitor your Shopify store performance</p>
                 </div>
-                <div className="flex items-end gap-4">
-                    <RefreshButton
-                        onRefresh={handleRefresh}
-                        isRefreshing={isRefreshing || isSyncing}
-                        disabled={!canRefresh}
-                    />
-                    <div className="flex flex-col text-xs text-slate-400 italic gap-1">
-                        <span>{refreshMessage}</span>
-                        {lastOrdersSyncedAt && (
-                            <span className="text-slate-500 not-italic">
-                                Orders last sync: {formatDateTime(lastOrdersSyncedAt)}
-                            </span>
-                        )}
-                    </div>
-                </div>
+                <RefreshButton
+                    onRefresh={handleRefresh}
+                    isRefreshing={isRefreshing || isLoading}
+                    disabled={false}
+                />
             </div>
 
-            {isSyncing && (
-                <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/10 p-4 text-sm text-slate-300">
-                    Syncing latest data from the backend...
-                </div>
-            )}
+            <div className="flex-1 overflow-y-auto space-y-6">
+                {isLoading && (
+                    <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/10 p-4 text-sm text-slate-300">
+                        Loading latest data from Shopify...
+                    </div>
+                )}
 
-            {(ordersErrorMessage || analyticsErrorMessage) && (
-                <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
-                    {ordersErrorMessage && <div>{ordersErrorMessage}</div>}
-                    {analyticsErrorMessage && <div>{analyticsErrorMessage}</div>}
-                </div>
-            )}
+                {errorMessage && (
+                    <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+                        {errorMessage}
+                    </div>
+                )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div
                     className="border border-indigo-500/20 bg-indigo-500/10 backdrop-blur-xl p-6 rounded-xl shadow-lg shadow-indigo-900/10">
                     <div className="text-sm text-slate-400">Total Revenue</div>
@@ -203,50 +148,62 @@ const Dashboard = () => {
 
                 <section
                     className="border border-indigo-500/20 bg-indigo-500/10 backdrop-blur-xl p-6 rounded-xl shadow-lg shadow-indigo-900/10">
-                    <h2 className="text-lg font-semibold text-slate-200 mb-4">Order Status</h2>
-                    <OrderStatusChart />
+                    <h2 className="text-lg font-semibold text-slate-200 mb-4">Products in Stock</h2>
+                    <InventoryStockChart inventoryItems={inventoryItems} />
                 </section>
             </div>
 
             <section
                 className="border border-indigo-500/20 bg-indigo-500/10 backdrop-blur-xl p-6 rounded-xl shadow-lg shadow-indigo-900/10">
-                <h2 className="text-lg font-semibold text-slate-200 mb-4">Recent Orders</h2>
-                <div className="overflow-x-auto">
+                <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-lg font-semibold text-slate-200">Recent Orders</h2>
+                    <Link 
+                        to={ROUTES.ORDERS}
+                        className="flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 hover:border-indigo-500/50 transition-colors"
+                    >
+                        Go to Orders
+                        <ArrowRight className="h-4 w-4" />
+                    </Link>
+                </div>
+                <div className="mt-6 overflow-x-auto">
                     <table className="w-full text-left">
                         <thead>
-                            <tr className="text-sm text-slate-400 border-b border-indigo-500/20">
-                                <th className="px-4 py-3">Order</th>
-                                <th className="px-4 py-3">Customer</th>
-                                <th className="px-4 py-3">Date</th>
-                                <th className="px-4 py-3">Total</th>
-                                <th className="px-4 py-3">Status</th>
+                            <tr className="border-b border-indigo-500/20">
+                                <th className="px-4 py-3 text-sm font-medium text-slate-400">Order ID</th>
+                                <th className="px-4 py-3 text-sm font-medium text-slate-400">Order Number</th>
+                                <th className="px-4 py-3 text-sm font-medium text-slate-400">Customer</th>
+                                <th className="px-4 py-3 text-sm font-medium text-slate-400">Date</th>
+                                <th className="px-4 py-3 text-sm font-medium text-slate-400">Amount</th>
+                                <th className="px-4 py-3 text-sm font-medium text-slate-400">Fulfillment</th>
+                                <th className="px-4 py-3 text-sm font-medium text-slate-400">Payment</th>
                             </tr>
                         </thead>
                         <tbody>
                             {recentOrders.map((order) => (
-                                <tr key={order.id ?? order.orderNumber}
-                                        className="border-b border-indigo-500/20 text-slate-300">
-                                    <td className="px-4 py-3 font-mono">{order.orderNumber}</td>
-                                    <td className="px-4 py-3">{order.customerName}</td>
-                                    <td className="px-4 py-3">{formatDate(order.createdAt)}</td>
-                                    <td className="px-4 py-3 font-medium">{formatCurrency(order.total)}</td>
+                                <tr key={order.id ?? order.orderNumber} className="border-b border-indigo-500/20">
+                                    <td className="px-4 py-3 font-mono text-indigo-300">{order.id || '—'}</td>
+                                    <td className="px-4 py-3 font-medium text-slate-200">{order.orderNumber || order.name || '—'}</td>
+                                    <td className="px-4 py-3 text-slate-200">{order.customerName || 'Guest'}</td>
+                                    <td className="px-4 py-3 text-slate-400">{formatOrderDate(order.createdAt)}</td>
+                                    <td className="px-4 py-3 font-medium text-slate-200">
+                                        {formatCurrency(order.total)} {order.currency || ''}
+                                    </td>
                                     <td className="px-4 py-3">
-                                        <span className="px-2 py-1 rounded-md text-xs font-medium bg-indigo-500/20 text-indigo-300">
-                                            {formatStatus(order.fulfillmentStatus ?? order.status ?? order.financialStatus)}
+                                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(order.fulfillmentStatus)}`}>
+                                            {order.fulfillmentStatus || 'UNKNOWN'}
+                                        </span>
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(order.financialStatus)}`}>
+                                            {order.financialStatus || 'UNKNOWN'}
                                         </span>
                                     </td>
                                 </tr>
                             ))}
-                            {!recentOrders.length && (
-                                <tr className="border-b border-indigo-500/20 text-slate-300">
-                                    <td className="px-4 py-3 font-mono">ORD-1234</td>
-                                    <td className="px-4 py-3">John Doe</td>
-                                    <td className="px-4 py-3">{fallbackOrderDate}</td>
-                                    <td className="px-4 py-3 font-medium">$125.50</td>
-                                    <td className="px-4 py-3">
-                                        <span className="px-2 py-1 rounded-md text-xs font-medium bg-indigo-500/20 text-indigo-300">
-                                            processing
-                                        </span>
+                            {!recentOrders.length && !isLoading && (
+                                <tr>
+                                    <td colSpan={7} className="px-4 py-6 text-center text-slate-400">
+                                        No recent orders found. Orders will appear here once you have data from Shopify.
                                     </td>
                                 </tr>
                             )}
@@ -254,6 +211,7 @@ const Dashboard = () => {
                     </table>
                 </div>
             </section>
+            </div>
         </div>
     );
 };

@@ -223,6 +223,12 @@ query getCustomers($first: Int!, $after: String, $query: String) {
 }
 """
 
+GET_CUSTOMERS_COUNT_QUERY = """
+query getCustomersCount($query: String) {
+  customersCount(query: $query)
+}
+"""
+
 
 def _clean_variables(variables: Dict[str, Optional[Any]]) -> Dict[str, Any]:
     return {key: value for key, value in variables.items() if value is not None}
@@ -293,3 +299,13 @@ async def fetch_customers(
     customers_data = response["data"]["customers"]
     customers = parse_graphql_edges(customers_data.get("edges"))
     return {"customers": customers, "page_info": customers_data.get("pageInfo", {})}
+
+
+async def fetch_customers_count(
+    client: ShopifyGraphQLClient,
+    *,
+    query: Optional[str] = None,
+) -> int:
+    variables = _clean_variables({"query": query})
+    response = await client.execute_query(GET_CUSTOMERS_COUNT_QUERY, variables)
+    return int(response.get("data", {}).get("customersCount") or 0)
