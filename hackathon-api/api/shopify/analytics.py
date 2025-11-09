@@ -17,6 +17,8 @@ query getSalesAnalytics($first: Int!, $query: String) {
         id
         name
         createdAt
+        displayFinancialStatus
+        displayFulfillmentStatus
         totalPriceSet {
           shopMoney {
             amount
@@ -66,6 +68,37 @@ def _money_to_decimal(money: Dict[str, Any]) -> Decimal:
     return Decimal(str(amount))
 
 
+def _is_valid_order(order: Dict[str, Any]) -> bool:
+    """
+    Check if an order should be included in revenue calculations.
+    Excludes refunded, voided, canceled orders, and gift card purchases to calculate pure revenue.
+    """
+    financial_status = (order.get("displayFinancialStatus") or "").upper()
+    excluded_statuses = {"REFUNDED", "VOIDED", "CANCELED", "CANCELLED"}
+    
+    if financial_status in excluded_statuses:
+        return False
+    
+    # Check if order contains only gift cards
+    line_items = parse_graphql_edges(order.get("lineItems", {}).get("edges", []))
+    if not line_items:
+        return True
+    
+    # Exclude orders where all items are gift cards
+    for item in line_items:
+        item_name = (item.get("name") or "").lower()
+        variant = item.get("variant") or {}
+        product = variant.get("product") or {}
+        product_title = (product.get("title") or "").lower()
+        
+        # If any item is NOT a gift card, include the order
+        if "gift card" not in item_name and "gift card" not in product_title:
+            return True
+    
+    # All items are gift cards, exclude this order
+    return False
+
+
 async def _fetch_sales_orders(client: ShopifyGraphQLClient, days: int, first: int = 250) -> List[Dict[str, Any]]:
     created_at_min = _format_created_at_filter(days)
     query_filter = f"created_at:>={created_at_min}"
@@ -74,7 +107,9 @@ async def _fetch_sales_orders(client: ShopifyGraphQLClient, days: int, first: in
         {"first": min(first, 250), "query": query_filter},
     )
     orders = response["data"]["orders"]
-    return parse_graphql_edges(orders.get("edges"))
+    all_orders = parse_graphql_edges(orders.get("edges"))
+    # Filter out refunded, voided, and canceled orders for pure revenue
+    return [order for order in all_orders if _is_valid_order(order)]
 
 
 async def calculate_sales_metrics(client: ShopifyGraphQLClient, days: int = 30) -> Dict[str, Any]:
