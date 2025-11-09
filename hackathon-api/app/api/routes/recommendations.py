@@ -117,11 +117,22 @@ async def action_recommendation(
     payload: RecommendationAction,
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
+    """Take action on a recommendation (accept or dismiss)."""
+    from app.services.preference_learning_service import PreferenceLearningService
+
     record = db.get(RecommendationRecord, recommendation_id)
     if not record:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Recommendation not found")
 
+    # Update status
     record.status = payload.action
+
+    # If dismissed, record in preference learning
+    if payload.action == RecommendationStatus.DISMISSED:
+        preference_service = PreferenceLearningService(db)
+        preference_service.record_dismissal(record, reason=payload.notes)
+
+    # Add metadata to reasoning
     if payload.quantity_ordered is not None:
         record.reasoning += f"\nQuantity ordered: {payload.quantity_ordered}"
     if payload.supplier:
@@ -133,4 +144,21 @@ async def action_recommendation(
 
     db.add(record)
     db.commit()
-    return {"message": "Recommendation updated"}
+
+    action_msg = "dismissed and learned from" if payload.action == RecommendationStatus.DISMISSED else "updated"
+    return {"message": f"Recommendation {action_msg} successfully"}
+
+
+@router.get("/preferences/stats")
+async def get_preference_stats(db: Session = Depends(get_db)) -> dict:
+    """Get statistics about user preferences and dismissed recommendations."""
+    from app.services.preference_learning_service import PreferenceLearningService
+
+    preference_service = PreferenceLearningService(db)
+    stats = preference_service.get_dismissal_stats()
+
+    return {
+        "stats": stats,
+        "message": "AI learns from your dismissed recommendations to provide better suggestions"
+    }
+

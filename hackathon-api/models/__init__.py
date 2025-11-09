@@ -2,6 +2,7 @@
 from .finance import Invoice, PurchaseOrder, ReconciliationResult
 from .catalog import InventorySnapshot, Order, OrderItem, Product
 from .recommendation import RecommendationRecord
+from .preference import RecommendationPreference
 from .user import User
 
 __all__ = [
@@ -13,5 +14,6 @@ __all__ = [
     "OrderItem",
     "Product",
     "RecommendationRecord",
+    "RecommendationPreference",
     "User",
 ]

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from typing import List, Optional
+from typing import List, Optional, Set
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,26 +11,36 @@ from app.ml.anomaly_detection import TrendDetector
 from app.ml.feature_engineering import FeatureEngineer
 from app.ml.forecasting import DemandForecaster
 from app.ml.models import Recommendation, RecommendationPriority, RecommendationType, StockMetrics, TrendSignal
+from app.services.preference_learning_service import PreferenceLearningService
 from models.catalog import Product
 
 logger = logging.getLogger(__name__)
 
 
 class RecommendationEngine:
-    """Coordinates feature engineering, forecasting, and rule evaluation."""
+    """Coordinates feature engineering, forecasting, and rule evaluation with preference learning."""
 
     def __init__(self, db: Session):
         self.db = db
         self.feature_engineer = FeatureEngineer(db)
         self.forecaster = DemandForecaster(db, self.feature_engineer)
         self.trend_detector = TrendDetector(db, self.feature_engineer)
+        self.preference_service = PreferenceLearningService(db)
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
     def generate_recommendations(self) -> List[Recommendation]:
-        """Generate recommendations with improved error handling and logging."""
+        """Generate recommendations with preference learning to avoid dismissed suggestions."""
         logger.info("Starting recommendation generation...")
+
+        # Get excluded recommendations based on user preferences
+        excluded = self.preference_service.get_excluded_recommendations()
+        logger.info(f"Excluding {len(excluded)} previously dismissed recommendations")
+
+        # Get dismissal stats for insights
+        stats = self.preference_service.get_dismissal_stats()
+        logger.info(f"Preference stats: {stats}")
 
         # Detect trends and slow movers
         try:
@@ -63,18 +73,31 @@ class RecommendationEngine:
 
                 # Check for restock needs
                 rec = self.check_restock_need(metrics)
-                if rec:
+                if rec and not self._is_excluded(rec, excluded):
                     recommendations.append(rec)
+                elif rec and self._is_excluded(rec, excluded):
+                    # Try alternative approach
+                    alt_rec = self._try_alternative(rec, metrics)
+                    if alt_rec:
+                        recommendations.append(alt_rec)
 
                 # Check for trending products
                 rec = self.check_trending(metrics, trending_signals.get(product.sku))
-                if rec:
+                if rec and not self._is_excluded(rec, excluded):
                     recommendations.append(rec)
+                elif rec and self._is_excluded(rec, excluded):
+                    alt_rec = self._try_alternative(rec, metrics)
+                    if alt_rec:
+                        recommendations.append(alt_rec)
 
                 # Check for slow movers
                 rec = self.check_slow_mover(metrics, slow_signals.get(product.sku))
-                if rec:
+                if rec and not self._is_excluded(rec, excluded):
                     recommendations.append(rec)
+                elif rec and self._is_excluded(rec, excluded):
+                    alt_rec = self._try_alternative(rec, metrics)
+                    if alt_rec:
+                        recommendations.append(alt_rec)
 
                 # Check for seasonal patterns
                 rec = self.check_seasonal_forecast(metrics)
@@ -216,6 +239,52 @@ class RecommendationEngine:
     # ------------------------------------------------------------------
     # Utility helpers
     # ------------------------------------------------------------------
+    def _is_excluded(self, rec: Recommendation, excluded: Set[tuple[str, str]]) -> bool:
+        """Check if recommendation should be excluded based on user preferences."""
+        return (rec.sku, rec.type.value) in excluded
+
+    def _try_alternative(self, original_rec: Recommendation, metrics: StockMetrics) -> Optional[Recommendation]:
+        """Generate an alternative recommendation if original was dismissed."""
+        alternative = self.preference_service.suggest_alternative_approach(
+            sku=original_rec.sku,
+            original_type=original_rec.type,
+            product_name=original_rec.product_name,
+            current_stock=original_rec.current_stock
+        )
+
+        if not alternative:
+            logger.info(f"No alternative available for SKU {original_rec.sku} type {original_rec.type.value}")
+            return None
+
+        # Check if we should try this alternative
+        if not self.preference_service.should_try_alternative(original_rec.sku, alternative["type"]):
+            logger.info(f"Max alternatives reached for SKU {original_rec.sku}")
+            return None
+
+        # Record that we're trying an alternative
+        self.preference_service.record_alternative_attempt(original_rec.sku, original_rec.type.value)
+
+        # Create alternative recommendation
+        alt_rec = Recommendation(
+            type=RecommendationType(alternative["type"]),
+            sku=original_rec.sku,
+            product_name=original_rec.product_name,
+            priority=RecommendationPriority.MEDIUM,  # Alternatives are medium priority
+            message=alternative["message"],
+            suggested_quantity=None,  # Alternative approaches may not have quantity
+            current_stock=original_rec.current_stock,
+            confidence=0.7,  # Alternatives have moderate confidence
+            reasoning=f"Alternative approach: {alternative['reasoning']}. "
+                     f"Original '{original_rec.type.value}' recommendation was previously dismissed."
+        )
+
+        logger.info(
+            f"Generated alternative '{alternative['type']}' for SKU {original_rec.sku} "
+            f"(original: '{original_rec.type.value}')"
+        )
+
+        return alt_rec
+
     def calculate_reorder_quantity(self, metrics: StockMetrics, avg_daily_sales: float) -> int:
         lead_time = metrics.lead_time_days or 14
         safety_stock = metrics.safety_stock or 0

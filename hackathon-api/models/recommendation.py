@@ -34,6 +34,8 @@ class RecommendationRecord(Base):
         Enum(RecommendationStatus, name="recommendation_status", native_enum=False),
         default=RecommendationStatus.PENDING,
     )
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    dismissed_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     def to_domain(self) -> Recommendation:
         return Recommendation(
