@@ -13,6 +13,7 @@ import {
 import { getToken } from '../../api/auth';
 import { ROUTES } from '../../constants';
 import { useAuth } from '../../hooks/useAuth';
+import Logo from "../../assets/logo.svg";
 
 const menuItems = [
     {
@@ -95,9 +96,12 @@ const DashboardLayout = ({ children }) => {
                     className="fixed top-0 left-0 h-full w-64 border-r border-indigo-500/20 bg-indigo-500/10 backdrop-blur-xl">
                     <div className="flex flex-col h-full">
                         {/* Header */}
-                        <div className="p-6 border-b border-indigo-500/20">
-                            <h1 className="text-[22px] font-extrabold tracking-tight bg-gradient-to-r from-indigo-300 via-sky-200 to-pink-300 text-transparent bg-clip-text">CommerceHub</h1>
-                        </div>
+                        <Link to="/" className="p-4 inline-flex items-center decoration-0" aria-label="Home">
+                            <img src={Logo} alt="CommerceHub logo" className="h-[40px] w-[40px] opacity-[85%]"/>
+                            <div className="p-3">
+                                <h1 className="text-[22px] font-extrabold tracking-tight bg-gradient-to-r from-indigo-300 via-sky-200 to-pink-300 text-transparent bg-clip-text">CommerceHub</h1>
+                            </div>
+                        </Link>
 
                         {/* Navigation */}
                         <nav className="flex-1 p-4">
